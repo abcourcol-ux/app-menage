@@ -19,7 +19,7 @@
 /* Layout: one-screen app, list sidebar on the left + full-height map; on phones map on top, list below */
 :root{
   --bg:#f3f6f8; --panel:#ffffff; --ink:#15212b; --muted:#5b6b78; --line:#dbe3e9;
-  --accent:#0f5c4a; --accent-ink:#ffffff; --accent-soft:#e1efe9; --danger:#b4232c; --danger-soft:#fbe9ea;
+  --accent:#0f5c4a; --accent-ink:#ffffff; --accent-soft:#e1efe9; --danger:#b4232c; --occ:#e06c00; --occ-soft:#fdeedf; --danger-soft:#fbe9ea;
   --code-bg:#eef2f5;
   /* basemap */
   --m-bg:#f4f1ec; --m-grass:#e3ecd3; --m-forest:#c6dbb8; --m-scrub:#d7e2c3; --m-rock:#e4e1dc; --m-resid:#ece6df;
@@ -32,7 +32,7 @@
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0f1519; --panel:#151d23; --ink:#e6edf2; --muted:#93a3af; --line:#26323b;
-  --accent:#4cc79e; --accent-ink:#06261d; --accent-soft:#163229; --danger:#f0707a; --danger-soft:#3a1a1e; --code-bg:#1d272f;
+  --accent:#4cc79e; --accent-ink:#06261d; --accent-soft:#163229; --danger:#f0707a; --occ:#f39a45; --occ-soft:#3a2614; --danger-soft:#3a1a1e; --code-bg:#1d272f;
   --m-bg:#1a2026; --m-grass:#1f2a22; --m-forest:#1b2b20; --m-scrub:#212b22; --m-rock:#262a2e; --m-resid:#23272c;
   --m-water:#1d3a52; --m-river:#2e5a7d; --m-road:#3a434c; --m-road-case:#2a3138; --m-major:#7a6430; --m-major-case:#54441f;
   --m-path:#6f665a; --m-building:#353b42; --m-building-line:#424a52; --m-lift:#d6dde3; --m-label:#c5d0d8; --m-halo:#0f1519cc;
@@ -40,7 +40,7 @@
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0f1519; --panel:#151d23; --ink:#e6edf2; --muted:#93a3af; --line:#26323b;
-  --accent:#4cc79e; --accent-ink:#06261d; --accent-soft:#163229; --danger:#f0707a; --danger-soft:#3a1a1e; --code-bg:#1d272f;
+  --accent:#4cc79e; --accent-ink:#06261d; --accent-soft:#163229; --danger:#f0707a; --occ:#f39a45; --occ-soft:#3a2614; --danger-soft:#3a1a1e; --code-bg:#1d272f;
   --m-bg:#1a2026; --m-grass:#1f2a22; --m-forest:#1b2b20; --m-scrub:#212b22; --m-rock:#262a2e; --m-resid:#23272c;
   --m-water:#1d3a52; --m-river:#2e5a7d; --m-road:#3a434c; --m-road-case:#2a3138; --m-major:#7a6430; --m-major-case:#54441f;
   --m-path:#6f665a; --m-building:#353b42; --m-building-line:#424a52; --m-lift:#d6dde3; --m-label:#c5d0d8; --m-halo:#0f1519cc;
@@ -163,11 +163,20 @@ form{display:grid;gap:14px}
 .pin.st-none .n{background:var(--panel);color:var(--muted)}
 .pin.st-none::after{border-top-color:var(--muted)}
 .pin .dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:none}
-.stf{position:absolute;top:calc(62px + env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));z-index:880;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 2px 10px #0002}
-.stf button{border:0;background:none;border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.stf{position:absolute;top:calc(62px + env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));z-index:880;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:0 2px 10px #0002;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none}
+.stf::-webkit-scrollbar{display:none}
+.stf button{border:0;background:none;border-radius:999px;padding:6px 9px;font-weight:600;font-size:13px;white-space:nowrap;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
 .stf button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
 .stf i{width:9px;height:9px;border-radius:50%;display:inline-block}
-.i-sale{background:var(--danger)} .i-propre{background:var(--accent)}
+.i-sale{background:var(--danger)} .i-propre{background:var(--accent)} .i-occupe{background:var(--occ)}
+.pin.st-occupe .bub{background:var(--occ);color:#fff}
+.pin.st-occupe .n{background:#fff;color:var(--occ)}
+.pin.st-occupe::after{border-top-color:var(--occ)}
+.gpop button i.i-occupe{background:var(--occ)}
+.tag.st-occupe{background:var(--occ);color:#fff;font-family:var(--f-body);font-weight:600}
+.status.occupe{border-color:var(--occ);background:var(--occ-soft)}
+.status.occupe .now i{background:var(--occ)}
+.status .sub{font-size:13px;color:var(--muted);margin-top:2px}
 .status{display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .status.sale{border-color:var(--danger);background:var(--danger-soft)}
 .status.propre{border-color:var(--accent);background:var(--accent-soft)}
@@ -482,7 +491,7 @@ const FLAGS = {
 const LANG_NAMES = { ca:"Català", es:"Español", fr:"Français", en:"English" };
 const LOCALES = { ca:"ca-ES", es:"es-ES", fr:"fr-FR", en:"en-GB" };
 const UI = {
-  ca: { askTitle:"Hola! Com et dius?", askHint:"El teu nom quedarà registrat cada vegada que marquis un allotjament com a net o brut.", askPh:"El teu nom", askGo:"Continuar", me:n=>`Nom: ${n}`, clean:"Net", dirty:"Brut", noStatus:"Sense estat", markClean:"Marcar net", markDirty:"Marcar brut", fAll:"Tots", fDirty:"Bruts", fClean:"Nets", by:(w,t)=>`${w ? "per " + w + ", " : ""}${t}`, someone:"algú", stErr:"No s'ha pogut desar l'estat. Necessites connexió i permís.", cleaning:"Neteja", title:"Allotjaments Soldeu – El Tarter", tabMap:"Mapa", tabList:"Allotjaments", allVillages:"Tots els pobles", ref:"Referència de l'allotjament", noRef:"Cap allotjament amb aquesta referència",
+  ca: { askTitle:"Hola! Com et dius?", askHint:"El teu nom quedarà registrat cada vegada que marquis un allotjament com a net o brut.", askPh:"El teu nom", askGo:"Continuar", me:n=>`Nom: ${n}`, clean:"Net", dirty:"Brut", noStatus:"Sense estat", markClean:"Marcar net", markDirty:"Marcar brut", fAll:"Tots", fDirty:"Bruts", fClean:"Nets", fOcc:"Ocupats", occ:"Ocupat", occUntil:d=>`Ocupat fins al ${d}`, cleanSt:"Estat de neteja: ", by:(w,t)=>`${w ? "per " + w + ", " : ""}${t}`, someone:"algú", stErr:"No s'ha pogut desar l'estat. Necessites connexió i permís.", cleaning:"Neteja", title:"Allotjaments Soldeu – El Tarter", tabMap:"Mapa", tabList:"Allotjaments", allVillages:"Tots els pobles", ref:"Referència de l'allotjament", noRef:"Cap allotjament amb aquesta referència",
         n:n=>`<b>${n}</b> allotjament${n==1?"":"s"}`, beds:n=>`<b>${n}</b> places en total`, readOnly:"Només lectura", offlineFile:"Versió fora de línia",
         offline:d=>`Sense connexió: dades desades en aquest aparell el ${d}.`, loading:"Carregant…", errTitle:"No s'han pogut carregar els allotjaments",
         empty:"Encara no hi ha cap allotjament.", noMatch:"Cap allotjament no coincideix amb la cerca.", persMax:"pers. màx", code:"Codi", heatTag:"Calef.", notPlaced:"No situat al mapa",
@@ -490,7 +499,7 @@ const UI = {
         sheet:"Fitxa viatger · CA ES FR EN", directions:"Com arribar-hi (Google Maps)", seeMap:"Veure al mapa", full:"Fitxa completa", updated:d=>`Actualitzat el ${d}`, notPlacedLong:"Aquest allotjament encara no està situat al mapa.",
         legend:["Pista verda","Pista blava","Pista vermella","Pista negra","Remuntador"], close:"Tancar", copyText:"Copiar el text", textCopied:"Text copiat", copyFail:"No es pot copiar aquí",
         errNoClaude:"Obre aquesta app des de claude.ai amb el teu compte.", errSignin:"Inicia sessió a claude.ai per veure els allotjaments.", errTimeout:"Les dades no responen. Comprova la connexió.", saved:"Fitxer desat", dlUnavailable:"La descàrrega no està disponible aquí." },
-  es: { askTitle:"¡Hola! ¿Cómo te llamas?", askHint:"Tu nombre quedará registrado cada vez que marques un alojamiento como limpio o sucio.", askPh:"Tu nombre", askGo:"Continuar", me:n=>`Nombre: ${n}`, clean:"Limpio", dirty:"Sucio", noStatus:"Sin estado", markClean:"Marcar limpio", markDirty:"Marcar sucio", fAll:"Todos", fDirty:"Sucios", fClean:"Limpios", by:(w,t)=>`${w ? "por " + w + ", " : ""}${t}`, someone:"alguien", stErr:"No se ha podido guardar el estado. Necesitas conexión y permiso.", cleaning:"Limpieza", title:"Alojamientos Soldeu – El Tarter", tabMap:"Mapa", tabList:"Alojamientos", allVillages:"Todos los pueblos", ref:"Referencia del alojamiento", noRef:"Ningún alojamiento con esta referencia",
+  es: { askTitle:"¡Hola! ¿Cómo te llamas?", askHint:"Tu nombre quedará registrado cada vez que marques un alojamiento como limpio o sucio.", askPh:"Tu nombre", askGo:"Continuar", me:n=>`Nombre: ${n}`, clean:"Limpio", dirty:"Sucio", noStatus:"Sin estado", markClean:"Marcar limpio", markDirty:"Marcar sucio", fAll:"Todos", fDirty:"Sucios", fClean:"Limpios", fOcc:"Ocupados", occ:"Ocupado", occUntil:d=>`Ocupado hasta el ${d}`, cleanSt:"Estado de limpieza: ", by:(w,t)=>`${w ? "por " + w + ", " : ""}${t}`, someone:"alguien", stErr:"No se ha podido guardar el estado. Necesitas conexión y permiso.", cleaning:"Limpieza", title:"Alojamientos Soldeu – El Tarter", tabMap:"Mapa", tabList:"Alojamientos", allVillages:"Todos los pueblos", ref:"Referencia del alojamiento", noRef:"Ningún alojamiento con esta referencia",
         n:n=>`<b>${n}</b> alojamiento${n==1?"":"s"}`, beds:n=>`<b>${n}</b> plazas en total`, readOnly:"Solo lectura", offlineFile:"Versión sin conexión",
         offline:d=>`Sin conexión: datos guardados en este dispositivo el ${d}.`, loading:"Cargando…", errTitle:"No se han podido cargar los alojamientos",
         empty:"Todavía no hay alojamientos.", noMatch:"Ningún alojamiento coincide con la búsqueda.", persMax:"pers. máx", code:"Código", heatTag:"Calef.", notPlaced:"No situado en el mapa",
@@ -498,7 +507,7 @@ const UI = {
         sheet:"Ficha viajero · CA ES FR EN", directions:"Cómo llegar (Google Maps)", seeMap:"Ver en el mapa", full:"Ficha completa", updated:d=>`Actualizado el ${d}`, notPlacedLong:"Este alojamiento aún no está situado en el mapa.",
         legend:["Pista verde","Pista azul","Pista roja","Pista negra","Remonte"], close:"Cerrar", copyText:"Copiar el texto", textCopied:"Texto copiado", copyFail:"No se puede copiar aquí",
         errNoClaude:"Abre esta app desde claude.ai con tu cuenta.", errSignin:"Inicia sesión en claude.ai para ver los alojamientos.", errTimeout:"Los datos no responden. Comprueba la conexión.", saved:"Archivo guardado", dlUnavailable:"La descarga no está disponible aquí." },
-  fr: { askTitle:"Bonjour ! Quel est votre prénom ?", askHint:"Votre prénom sera enregistré à chaque fois que vous indiquez qu'un logement est propre ou sale.", askPh:"Votre prénom", askGo:"Continuer", me:n=>`Prénom : ${n}`, clean:"Propre", dirty:"Sale", noStatus:"Non renseigné", markClean:"Marquer propre", markDirty:"Marquer sale", fAll:"Tous", fDirty:"Sales", fClean:"Propres", by:(w,t)=>`${w ? "par " + w + ", " : ""}${t}`, someone:"quelqu'un", stErr:"Impossible d'enregistrer l'état. Il faut une connexion et le droit de modifier.", cleaning:"Ménage", title:"Logements Soldeu – El Tarter", tabMap:"Carte", tabList:"Logements", allVillages:"Tous les villages", ref:"Référence du logement", noRef:"Aucun logement avec cette référence",
+  fr: { askTitle:"Bonjour ! Quel est votre prénom ?", askHint:"Votre prénom sera enregistré à chaque fois que vous indiquez qu'un logement est propre ou sale.", askPh:"Votre prénom", askGo:"Continuer", me:n=>`Prénom : ${n}`, clean:"Propre", dirty:"Sale", noStatus:"Non renseigné", markClean:"Marquer propre", markDirty:"Marquer sale", fAll:"Tous", fDirty:"Sales", fClean:"Propres", fOcc:"Occupés", occ:"Occupé", occUntil:d=>`Occupé jusqu'au ${d}`, cleanSt:"État ménage : ", by:(w,t)=>`${w ? "par " + w + ", " : ""}${t}`, someone:"quelqu'un", stErr:"Impossible d'enregistrer l'état. Il faut une connexion et le droit de modifier.", cleaning:"Ménage", title:"Logements Soldeu – El Tarter", tabMap:"Carte", tabList:"Logements", allVillages:"Tous les villages", ref:"Référence du logement", noRef:"Aucun logement avec cette référence",
         n:n=>`<b>${n}</b> logement${n>1?"s":""}`, beds:n=>`<b>${n}</b> couchage${n>1?"s":""} au total`, readOnly:"Lecture seule", offlineFile:"Version hors-ligne",
         offline:d=>`Hors ligne : données enregistrées sur cet appareil le ${d}.`, loading:"Chargement…", errTitle:"Impossible de charger les logements",
         empty:"Aucun logement pour l'instant.", noMatch:"Aucun logement ne correspond à la recherche.", persMax:"pers. max", code:"Code", heatTag:"Chauff.", notPlaced:"Pas placé sur la carte",
@@ -506,7 +515,7 @@ const UI = {
         sheet:"Fiche voyageur · CA ES FR EN", directions:"Itinéraire (Google Maps)", seeMap:"Voir sur la carte", full:"Fiche complète", updated:d=>`Mis à jour le ${d}`, notPlacedLong:"Ce logement n'est pas encore placé sur la carte.",
         legend:["Piste verte","Piste bleue","Piste rouge","Piste noire","Remontée mécanique"], close:"Fermer", copyText:"Copier le texte", textCopied:"Texte copié", copyFail:"Copie impossible ici",
         errNoClaude:"Ouvrez cette app depuis claude.ai avec votre compte.", errSignin:"Connectez-vous à claude.ai pour voir les logements.", errTimeout:"Les données ne répondent pas. Vérifiez la connexion.", saved:"Fichier enregistré", dlUnavailable:"Le téléchargement n'est pas disponible ici." },
-  en: { askTitle:"Hi! What's your first name?", askHint:"Your name is recorded each time you mark an apartment as clean or dirty.", askPh:"Your first name", askGo:"Continue", me:n=>`Name: ${n}`, clean:"Clean", dirty:"Dirty", noStatus:"No status", markClean:"Mark clean", markDirty:"Mark dirty", fAll:"All", fDirty:"Dirty", fClean:"Clean", by:(w,t)=>`${w ? "by " + w + ", " : ""}${t}`, someone:"someone", stErr:"Couldn't save the status. You need a connection and permission.", cleaning:"Cleaning", title:"Apartments Soldeu – El Tarter", tabMap:"Map", tabList:"Apartments", allVillages:"All villages", ref:"Apartment reference", noRef:"No apartment with this reference",
+  en: { askTitle:"Hi! What's your first name?", askHint:"Your name is recorded each time you mark an apartment as clean or dirty.", askPh:"Your first name", askGo:"Continue", me:n=>`Name: ${n}`, clean:"Clean", dirty:"Dirty", noStatus:"No status", markClean:"Mark clean", markDirty:"Mark dirty", fAll:"All", fDirty:"Dirty", fClean:"Clean", fOcc:"Occupied", occ:"Occupied", occUntil:d=>`Occupied until ${d}`, cleanSt:"Cleaning status: ", by:(w,t)=>`${w ? "by " + w + ", " : ""}${t}`, someone:"someone", stErr:"Couldn't save the status. You need a connection and permission.", cleaning:"Cleaning", title:"Apartments Soldeu – El Tarter", tabMap:"Map", tabList:"Apartments", allVillages:"All villages", ref:"Apartment reference", noRef:"No apartment with this reference",
         n:n=>`<b>${n}</b> apartment${n==1?"":"s"}`, beds:n=>`<b>${n}</b> beds in total`, readOnly:"Read only", offlineFile:"Offline version",
         offline:d=>`Offline: data saved on this device on ${d}.`, loading:"Loading…", errTitle:"Couldn't load the apartments",
         empty:"No apartments yet.", noMatch:"No apartment matches your search.", persMax:"guests max", code:"Code", heatTag:"Heating", notPlaced:"Not on the map",
@@ -642,21 +651,28 @@ map.on("click", () => { hideSugg(); hideLang(); });
 /* ---------- Repères (regroupés quand ils se chevauchent) ---------- */
 const statut = i => (state.etat[i.id] && state.etat[i.id].statut) || "";
 const checkedOut = i => !!(state.etat[i.id] && state.etat[i.id].checkout);
+// Occupé = des clients dorment dans le logement : du jour d'arrivée (à partir de 16h) jusqu'au check-out le jour du départ.
+function sejour(i){
+  const now = new Date(), t = ymd(now), apresMidi = now.getHours() >= 16;
+  return ((state.resas && state.resas[i.id]) || []).find(r => r.arrivee <= t && (r.arrivee < t || apresMidi) && (r.depart > t || (r.depart === t && !checkedOut(i) && statut(i) !== "sale"))) || null;
+}
+// Couleur affichée : Sale (rouge) passe avant Occupé (orange), puis Propre (vert).
+const vue = i => statut(i) === "sale" ? "sale" : sejour(i) ? "occupe" : statut(i);
 const can = r => state.roles.indexOf(r) >= 0;
 const markers = new Map();
 function pinIcon(it, sel){
-  return L.divIcon({ className:"", iconSize:[0,0], html:`<div class="pin st-${statut(it) || "none"}${sel?" sel":""}"><div class="bub"><span class="n">${esc(it.capacite ?? "?")}</span><span class="lbl">${esc(it.nom)}</span>${checkedOut(it) ? `<span class="co">CO</span>` : ""}${incOpen(it.id).length ? `<span class="incb">⚠</span>` : ""}</div></div>` });
+  return L.divIcon({ className:"", iconSize:[0,0], html:`<div class="pin st-${vue(it) || "none"}${sel?" sel":""}"><div class="bub"><span class="n">${esc(it.capacite ?? "?")}</span><span class="lbl">${esc(it.nom)}</span>${checkedOut(it) ? `<span class="co">CO</span>` : ""}${incOpen(it.id).length ? `<span class="incb">⚠</span>` : ""}</div></div>` });
 }
 function groupIcon(items, sel){
-  const sts = items.map(statut), nS = sts.filter(x => x === "sale").length, nP = sts.filter(x => x === "propre").length;
-  const cls = nS ? "sale" : nP === items.length ? "propre" : "none";
+  const sts = items.map(vue), nS = sts.filter(x => x === "sale").length, nP = sts.filter(x => x === "propre").length, nO = sts.filter(x => x === "occupe").length;
+  const cls = nS ? "sale" : nO === items.length ? "occupe" : nP + nO === items.length && nP ? "propre" : nO ? "occupe" : "none";
   const lbl = U().n(items.length).replace(/<\/?b>/g, "").replace(/^\d+\s*/, "");
   return L.divIcon({ className:"", iconSize:[0,0], html:`<div class="pin grp st-${cls}${sel?" sel":""}"><div class="bub"><span class="n">${items.length}</span><span class="lbl">${esc(lbl)}${nS ? ` · ${nS} ${esc(U().dirty.toLowerCase())}` : ""}</span>${items.some(i => incOpen(i.id).length) ? `<span class="incb">⚠</span>` : ""}</div></div>` });
 }
 function openGroup(items){
   const bounds = L.latLngBounds(items.map(i => [i.lat, i.lng]));
   if(map.getZoom() < 18 && bounds.getNorthWest().distanceTo(bounds.getSouthEast()) > 25){ map.flyToBounds(bounds, { padding:[90,90], maxZoom:19, duration:0.5 }); return; }
-  const html = `<div class="gpop"><div class="gh">${esc(items[0].edifice || villageOf(items[0]))}</div>${items.map(i => { const st = statut(i); return `<button type="button" data-gid="${esc(i.id)}"><i class="${st ? "i-" + st : ""}"></i><span class="gn">${esc(i.nom)}</span><span class="gs">${esc(locResume(i))}</span><span class="gc">${esc(i.capacite ?? "")}</span></button>`; }).join("")}</div>`;
+  const html = `<div class="gpop"><div class="gh">${esc(items[0].edifice || villageOf(items[0]))}</div>${items.map(i => { const st = vue(i); return `<button type="button" data-gid="${esc(i.id)}"><i class="${st ? "i-" + st : ""}"></i><span class="gn">${esc(i.nom)}</span><span class="gs">${esc(locResume(i))}</span><span class="gc">${esc(i.capacite ?? "")}</span></button>`; }).join("")}</div>`;
   const pop = L.popup({ closeButton:false, autoPanPadding:[20,120], maxWidth:300, minWidth:240, className:"grp-popup", offset:[0,-30] }).setLatLng(bounds.getCenter()).setContent(html).openOn(map); navPush(1);
   pop.getElement().querySelectorAll("[data-gid]").forEach(b => L.DomEvent.on(b, "click", e => { L.DomEvent.stop(e); map.closePopup(); select(b.dataset.gid, true); }));
 }
@@ -688,11 +704,11 @@ function syncMarkers(){
 const sorted = () => [...state.items].sort((a,b) => a.nom.localeCompare(b.nom, "fr", { numeric:true }));
 const matchQ = (i, q) => !q || [i.nom, i.adresse, i.parking, i.edifice, villageOf(i), locResume(i), i.notes].some(v => String(v ?? "").toLowerCase().includes(q));
 const baseFiltered = () => { const q = state.q.trim().toLowerCase(); return sorted().filter(i => (!state.village || villageOf(i) === state.village) && matchQ(i, q)); };
-const filtered = () => baseFiltered().filter(i => !state.stf || statut(i) === state.stf);
+const filtered = () => baseFiltered().filter(i => !state.stf || vue(i) === state.stf);
 function renderStf(){
-  const u = U(), b = baseFiltered(), nS = b.filter(i => statut(i) === "sale").length, nP = b.filter(i => statut(i) === "propre").length;
+  const u = U(), b = baseFiltered(), nS = b.filter(i => vue(i) === "sale").length, nP = b.filter(i => vue(i) === "propre").length, nO = b.filter(i => vue(i) === "occupe").length;
   const el = $("#stf");
-  el.innerHTML = [["", u.fAll, b.length, ""], ["sale", u.fDirty, nS, "i-sale"], ["propre", u.fClean, nP, "i-propre"]].map(([v,l,n,c]) => `<button type="button" data-v="${v}" aria-pressed="${state.stf===v}">${c ? `<i class="${c}"></i>` : ""}${esc(l)} ${n}</button>`).join("");
+  el.innerHTML = [["", u.fAll, b.length, ""], ["sale", u.fDirty, nS, "i-sale"], ["propre", u.fClean, nP, "i-propre"], ["occupe", u.fOcc, nO, "i-occupe"]].map(([v,l,n,c]) => `<button type="button" data-v="${v}" aria-pressed="${state.stf===v}">${c ? `<i class="${c}"></i>` : ""}${esc(l)} ${n}</button>`).join("");
   el.querySelectorAll("[data-v]").forEach(x => x.onclick = () => { state.stf = x.dataset.v; store.set("stf", state.stf); if(state.sel && !filtered().some(i => i.id === state.sel)){ state.sel = null; state.view = "list"; } render(); });
 }
 function renderVillageSelect(){
@@ -781,7 +797,7 @@ function renderList(){
     <span class="nm">${esc(i.nom)}${resaList(i).length ? ` <span class="rcount">📅 ${resaList(i).length}</span>` : ""}</span>
     <span class="cap"><span class="cap-n">${esc(i.capacite ?? "–")}</span><span class="cap-l">${u.persMax}</span></span>
     <span class="ad">${esc([villageOf(i), i.adresse].filter(Boolean).join(" · "))}</span>
-    <span class="tags">${checkedOut(i) ? `<span class="tag st-co">${esc(u.coDone)}</span>` : ""}${statut(i) ? `<span class="tag st-${statut(i)}">${esc(statut(i) === "sale" ? u.dirty : u.clean)}</span>` : ""}${locResume(i) ? `<span class="tag">${esc(locResume(i))}</span>` : ""}${i.code ? `<span class="tag">${u.code} ${esc(i.code)}</span>` : ""}${i.parking ? `<span class="tag">${u.parking} ${esc(i.parking)}</span>` : ""}${t.heatV[i.chauffage] ? `<span class="tag">${esc(t.heatV[i.chauffage])}</span>` : ""}${!placed(i) ? `<span class="tag warn">${u.notPlaced}</span>` : ""}</span>
+    <span class="tags">${checkedOut(i) ? `<span class="tag st-co">${esc(u.coDone)}</span>` : ""}${vue(i) ? `<span class="tag st-${vue(i)}">${esc(vue(i) === "sale" ? u.dirty : vue(i) === "occupe" ? u.occ : u.clean)}</span>` : ""}${locResume(i) ? `<span class="tag">${esc(locResume(i))}</span>` : ""}${i.code ? `<span class="tag">${u.code} ${esc(i.code)}</span>` : ""}${i.parking ? `<span class="tag">${u.parking} ${esc(i.parking)}</span>` : ""}${t.heatV[i.chauffage] ? `<span class="tag">${esc(t.heatV[i.chauffage])}</span>` : ""}${!placed(i) ? `<span class="tag warn">${u.notPlaced}</span>` : ""}</span>
   </button>`).join("");
   el.querySelectorAll(".item").forEach(b => b.onclick = () => select(b.dataset.id, false));
 }
@@ -796,8 +812,10 @@ function bindCopy(root){
   });
 }
 function statusBlock(it){
-  const u = U(), e = state.etat[it.id], st = statut(it);
-  return `<div class="status ${st}"><div class="now"><i></i>${esc(st === "sale" ? u.dirty : st === "propre" ? u.clean : u.noStatus)}${st === "propre" && e && e.prep ? ` <span class="prep">· ${esc(u.prepFor(e.prep))}</span>` : ""}</div>
+  const u = U(), e = state.etat[it.id], st = statut(it), occ = st !== "sale" && sejour(it);
+  const fin = occ ? (() => { const [y,m,d] = occ.depart.split("-").map(Number); return new Date(y, m-1, d).toLocaleDateString(LOCALES[lang], { weekday:"short", day:"numeric", month:"short" }); })() : "";
+  const lib = `${esc(st === "sale" ? u.dirty : st === "propre" ? u.clean : u.noStatus)}${st === "propre" && e && e.prep ? ` <span class="prep">· ${esc(u.prepFor(e.prep))}</span>` : ""}`;
+  return `<div class="status ${occ ? "occupe" : st}"><div class="now"><i></i>${occ ? `${esc(u.occUntil(fin))}${occ.pax ? ` · ${esc(occ.pax)} ${esc(occ.pax == 1 ? u.pers1 : u.resaPax.toLowerCase())}` : ""}` : lib}</div>${occ ? `<div class="sub">${esc(u.cleanSt)}${lib}</div>` : ""}
     ${e && (e.prenom || e.date) ? `<div class="who">${esc([e.prenom, e.date].filter(Boolean).join(" · "))}</div>` : ""}
     ${state.offline || !state.token || !can("menage") ? "" : `<div class="row">${st !== "propre" ? `<button type="button" class="btn mk-propre" data-mk="propre">✓ ${esc(u.markClean)}</button>` : ""}${st !== "sale" ? `<button type="button" class="btn mk-sale" data-mk="sale">${esc(u.markDirty)}</button>` : ""}</div>`}</div>
     ${e && e.checkout ? `<div class="cobox done"><b>✓ ${esc(u.coDone)}</b><span>${esc([e.checkoutPar, e.checkout].filter(Boolean).join(" · "))}</span></div>`
