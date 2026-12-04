@@ -1,7 +1,7 @@
 /* App ménage : fonctionnement hors-ligne.
    La page, l'icône, le fond de carte et les bibliothèques sont gardés sur le téléphone.
    Les données (logements, états, réservations) viennent toujours de Google quand il y a du réseau. */
-const CACHE = 'sp-evasio-v5';
+const CACHE = 'sp-evasio-v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './basemap.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
