@@ -660,13 +660,20 @@ map.on("click", () => { hideSugg(); hideLang(); });
 /* ---------- Repères (regroupés quand ils se chevauchent) ---------- */
 const statut = i => (state.etat[i.id] && state.etat[i.id].statut) || "";
 const checkedOut = i => !!(state.etat[i.id] && state.etat[i.id].checkout);
-// Occupé = des clients dorment dans le logement : du jour d'arrivée (à partir de 16h) jusqu'au check-out le jour du départ.
+// Occupé = des clients dorment dans le logement : du jour d'arrivée (à partir de 16h) jusqu'au départ.
+// Le jour du départ, il reste occupé tant que personne n'a confirmé le check-out ou passé le logement en « Sale » CE JOUR-LÀ
+// (check-out du bureau, ménage, ou passage automatique avant 8h45). Un « Sale » d'un jour précédent ne compte pas.
+const jourDe = s => { const m = String(s || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : ""; };
+function partiAujourdhui(i, t){
+  const e = state.etat[i.id] || {};
+  return jourDe(e.checkout) === t || (statut(i) === "sale" && jourDe(e.date) === t);
+}
 function sejour(i){
   const now = new Date(), t = ymd(now), apresMidi = now.getHours() >= 16;
-  return ((state.resas && state.resas[i.id]) || []).find(r => r.arrivee <= t && (r.arrivee < t || apresMidi) && (r.depart > t || (r.depart === t && !checkedOut(i) && statut(i) !== "sale"))) || null;
+  return ((state.resas && state.resas[i.id]) || []).find(r => r.arrivee <= t && (r.arrivee < t || apresMidi) && (r.depart > t || (r.depart === t && !partiAujourdhui(i, t)))) || null;
 }
-// Couleur affichée : Sale (rouge) passe avant Occupé (orange), puis Propre (vert).
-const vue = i => statut(i) === "sale" ? "sale" : sejour(i) ? "occupe" : statut(i);
+// Couleur affichée : Occupé (orange) tant que les clients sont là, sinon Sale (rouge) ou Propre (vert).
+const vue = i => sejour(i) ? "occupe" : statut(i);
 const can = r => state.roles.indexOf(r) >= 0;
 const markers = new Map();
 function pinIcon(it, sel){
@@ -821,7 +828,7 @@ function bindCopy(root){
   });
 }
 function statusBlock(it){
-  const u = U(), e = state.etat[it.id], st = statut(it), occ = st !== "sale" && sejour(it);
+  const u = U(), e = state.etat[it.id], st = statut(it), occ = sejour(it);
   const fin = occ ? (() => { const [y,m,d] = occ.depart.split("-").map(Number); return new Date(y, m-1, d).toLocaleDateString(LOCALES[lang], { weekday:"short", day:"numeric", month:"short" }); })() : "";
   const lib = `${esc(st === "sale" ? u.dirty : st === "propre" ? u.clean : u.noStatus)}${st === "propre" && e && e.prep ? ` <span class="prep">· ${esc(u.prepFor(e.prep))}</span>` : ""}`;
   return `<div class="status ${occ ? "occupe" : st}"><div class="now"><i></i>${occ ? `${esc(u.occUntil(fin))}${occ.pax ? ` · ${esc(occ.pax)} ${esc(occ.pax == 1 ? u.pers1 : u.resaPax.toLowerCase())}` : ""}` : lib}</div>${occ ? `<div class="sub">${esc(u.cleanSt)}${lib}</div>` : ""}
