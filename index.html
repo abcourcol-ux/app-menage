@@ -276,7 +276,7 @@ form{display:grid;gap:14px}
 .leaflet-bottom.leaflet-left{bottom:env(safe-area-inset-bottom,0px)}
 .mbar{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));z-index:900;display:flex;gap:8px;align-items:stretch;max-width:640px}
 .mbar select,.mbar input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);box-shadow:0 2px 10px #0002;font-size:16px;min-width:0}
-.mbar select{flex:0 0 auto;max-width:46%;padding:0 30px 0 12px;font-weight:600;appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 19px,calc(100% - 11px) 19px;background-size:5px 5px;background-repeat:no-repeat}
+.mbar select{flex:0 0 auto;max-width:40%;padding:0 30px 0 12px;font-weight:600;appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 19px,calc(100% - 11px) 19px;background-size:5px 5px;background-repeat:no-repeat}
 .mbar input{flex:1 1 auto;padding:0 12px}
 .flagbtn{flex:0 0 auto;width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 2px 10px #0002;display:grid;place-items:center;cursor:pointer;padding:0}
 .flag{display:block;width:28px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #0002;overflow:hidden}
@@ -314,6 +314,10 @@ body{font-size:14px;-webkit-text-size-adjust:100%}
 #loginBg{place-items:center}
 .namebox input{margin:0}
 #loginBg .flagbtn{box-shadow:none}
+.refbtn{width:44px;color:var(--ink)}
+.mbar .flagbtn{width:44px}
+.refbtn.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .namebox .trust{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer}
 .namebox .trust input{width:22px;height:22px;margin:0;accent-color:var(--accent,#0f5c4a);flex:none}
 .namerow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -446,6 +450,7 @@ body.has-alert .app{height:calc(100% - var(--band-h, 48px));margin-top:var(--ban
     <div class="mbar">
       <select id="village" aria-label="Village"></select>
       <input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="Référence">
+      <button type="button" class="flagbtn refbtn" id="refreshBtn" aria-label="Actualiser"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
       <button type="button" class="flagbtn" id="flagBtn" aria-haspopup="true" aria-expanded="false"></button>
     </div>
     <div id="stf" class="stf" role="group"></div>
@@ -1356,11 +1361,28 @@ async function boot(){
     showLogin();
   }
 }
+// Mise à jour de l'app : à chaque retour dans l'app et avec le bouton ⟳, on vérifie s'il existe une nouvelle version ;
+// si oui, elle s'installe et la page se recharge toute seule.
+let swReg = null;
+if("serviceWorker" in navigator && location.protocol === "https:"){
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if(hadCtrl && !reloaded){ reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js").then(r => { swReg = r; }).catch(() => {});
+  document.addEventListener("visibilitychange", () => { if(!document.hidden && swReg) swReg.update().catch(() => {}); });
+}
+async function actualiser(){
+  const b = $("#refreshBtn"); if(b) b.classList.add("spin");
+  try {
+    if(swReg) await swReg.update().catch(() => {});
+    if(state.token){ applyData(await api("getData", state.token)); if(state.view === "planning") loadPlanning(); toast("✓"); }
+    else if(device.get()) await boot();
+  } catch(e){ toast(errCode(e) === "EXPIRED" ? U().expired : U().netErr); if(errCode(e) === "EXPIRED") showLogin(); }
+  finally { if(b) b.classList.remove("spin"); }
+}
+$("#refreshBtn").onclick = actualiser;
 })();
 </script>
 
-<script>
-if("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-</script>
 </body>
 </html>
