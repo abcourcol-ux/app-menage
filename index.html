@@ -680,9 +680,14 @@ function partiAujourdhui(i, t){
   const e = state.etat[i.id] || {};
   return jourDe(e.checkout) === t || (statut(i) === "sale" && jourDe(e.date) === t);
 }
+// Un check-out confirmé termine le séjour, même si la réservation indique un départ plus tard
+// (seule une nouvelle arrivée le jour même, après 16h, rend le logement de nouveau occupé).
 function sejour(i){
   const now = new Date(), t = ymd(now), apresMidi = now.getHours() >= 16;
-  return ((state.resas && state.resas[i.id]) || []).find(r => r.arrivee <= t && (r.arrivee < t || apresMidi) && (r.depart > t || (r.depart === t && !partiAujourdhui(i, t)))) || null;
+  const co = jourDe((state.etat[i.id] || {}).checkout);
+  return ((state.resas && state.resas[i.id]) || []).find(r => r.arrivee <= t && (r.arrivee < t || apresMidi)
+    && !(co && co <= t && r.arrivee < co && co >= r.arrivee)
+    && (r.depart > t || (r.depart === t && !partiAujourdhui(i, t)))) || null;
 }
 // Couleur affichée : Occupé (orange) tant que les clients sont là, sinon Sale (rouge) ou Propre (vert).
 const vue = i => sejour(i) || statut(i) === "occupe" ? "occupe" : statut(i);
