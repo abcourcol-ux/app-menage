@@ -476,7 +476,11 @@ const API_URL = "https:\/\/script.google.com/macros/s/AKfycbw_xQSzvvZY4-LkRbYEL_
 const apiRaw = (fn, ...args) => (window.google && google.script && google.script.run)
   ? new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args))
   : fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn, args }) })
-      .then(r => r.json()).then(j => { if(j && "err" in j) throw new Error(j.err); return j.ok; });
+      .catch(e => { throw new Error("NETWORK " + ((e && e.message) || "")); })
+      .then(r => r.text()).then(t => {
+        let j; try { j = JSON.parse(t); } catch(x){ throw new Error("SERVER " + t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140)); }
+        if(j && "err" in j) throw new Error(j.err); return j.ok;
+      });
 // Appareil de confiance : { id, exp } gardé 7 jours sur le téléphone
 const device = { get(){ try { const d = JSON.parse(store.get("device") || "null"); return d && d.id && d.exp > Date.now() ? d : null; } catch(e){ return null; } }, set(d){ if(d && d.id) store.set("device", JSON.stringify(d)); else store.del("device"); } };
 let resuming = null;
@@ -495,7 +499,9 @@ const api = (fn, ...args) => apiRaw(fn, ...args).catch(async e => {
   await resumeDevice();
   return apiRaw(fn, state.token, ...args.slice(1));
 });
-const errCode = e => { const m = String((e && e.message) || e || ""); return ["EXPIRED","BAD_LOGIN","LOCKED","NOT_FOUND","FORBIDDEN"].find(k => m.includes(k)) || "NETWORK"; };
+const errCode = e => { const m = String((e && e.message) || e || ""); return ["EXPIRED","BAD_LOGIN","LOCKED","NOT_FOUND","FORBIDDEN"].find(k => m.includes(k)) || (/NETWORK|Failed to fetch|Load failed|NetworkError|network/i.test(m) ? "NETWORK" : "SERVER"); };
+// Erreur du serveur (pas un manque de réseau) : on l'affiche telle quelle sous le bandeau, pour pouvoir la corriger.
+function noteErr(e){ const c = errCode(e); state.srvErr = c === "SERVER" ? String((e && e.message) || e).replace(/^Error:\s*/, "").slice(0, 200) : null; render(); }
 
 const FLAGS = {
   ca: `<svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#10069F"/><rect x="10" width="10.5" height="20" fill="#FEDD00"/><rect x="20" width="10" height="20" fill="#D50032"/><rect x="13" y="7" width="4.5" height="6" rx="1" fill="#C7A03A"/></svg>`,
@@ -801,7 +807,7 @@ function renderStats(){
   if(!state.loaded){ s.innerHTML = state.error ? `<span class="err">${esc(state.error)}</span>` : `<span>${u.loading}</span>`; return; }
   const arr = filtered(), cap = arr.reduce((a,i) => a + (Number(i.capacite)||0), 0);
   s.innerHTML = `<span>${u.n(arr.length)}</span><span>${u.beds(cap)}</span><button type="button" class="dl" id="planBtn">📋 ${esc(u.tabPlan)}</button><button type="button" class="dl" id="suiviBtn">⚠ ${esc(u.tabSuivi)}${(state.incidences || []).filter(i => i.statut !== "resolu").length ? " (" + (state.incidences || []).filter(i => i.statut !== "resolu").length + ")" : ""}</button><button type="button" class="dl" id="nameBtn">${esc(u.me(state.prenom || "?"))}${state.roles.length ? " (" + state.roles.map(r => r === "bureau" ? u.roleBureau : u.roleMenage).join(" + ") + ")" : ""} · ${esc(u.logout)}</button>`
-    + (state.offline ? `<div class="offline" style="flex-basis:100%">${esc(u.offline(fmtDate(state.offline, true)))}</div>` : "");
+    + (state.offline ? `<div class="offline" style="flex-basis:100%">${esc(u.offline(fmtDate(state.offline, true)))}${state.srvErr ? `<br><small>⚠ ${esc(state.srvErr)}</small>` : ""}</div>` : "");
   s.style.flexWrap = "wrap";
   $("#planBtn").onclick = () => setTab("plan");
   $("#suiviBtn").onclick = () => setTab("suivi");
@@ -1140,8 +1146,8 @@ const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0
 state.planDate = ymd(new Date());
 state.plan = null; state.planErr = false;
 async function loadPlanning(){
-  if(!state.token){ state.plan = null; render(); return; }
   const want = state.planDate;
+  if(!state.token){ try { state.plan = JSON.parse(store.get("plan-" + want) || "null"); } catch(x){ state.plan = null; } state.planErr = !state.plan; render(); return; }
   state.plan = null; state.planErr = false; if(state.view === "planning") renderPlanning();
   try { const r = await api("getPlanning", state.token, want); if(want === state.planDate){ state.plan = r; store.set("plan-" + want, JSON.stringify(r)); } }
   catch(e){
@@ -1238,7 +1244,7 @@ function applyData(d, fit){
   state.alertes = Array.isArray(d.alertes) ? d.alertes : [];
   if(Array.isArray(d.incidences)) state.incidences = d.incidences;
   if(Array.isArray(d.roles)) state.roles = d.roles;
-  state.loaded = true; state.error = null; state.offline = null;
+  state.loaded = true; state.error = null; state.offline = null; state.srvErr = null;
   store.set("cache-v2", JSON.stringify({ items: state.items, etat: state.etat, resas: state.resas, incidences: state.incidences, t: Date.now() }));
   if(state.sel && !state.items.some(i => i.id === state.sel)){ state.sel = null; state.view = "list"; }
   render();
@@ -1256,12 +1262,27 @@ function useCache(){
   } catch(e){}
   return false;
 }
-async function refresh(){
-  if(!state.token || document.hidden) return;
-  try { applyData(await api("getData", state.token)); }
-  catch(e){ if(errCode(e) === "EXPIRED"){ state.token = null; toast(U().expired); showLogin(); } }
+// Actualise les données. Si l'app a démarré sans pouvoir joindre le serveur (copie du téléphone),
+// elle réessaie de se reconnecter toute seule toutes les 15 s, au retour dans l'app et avec le bouton ⟳.
+let lastRefresh = 0, refreshing = false;
+async function refresh(force){
+  if((document.hidden && !force) || refreshing) return;
+  refreshing = true; lastRefresh = Date.now();
+  try {
+    if(!state.token){
+      if(!device.get()) return;
+      const r = await resumeDevice();
+      applyData(r.data); loadBasemap();
+      if(state.view === "planning") loadPlanning();
+      return;
+    }
+    applyData(await api("getData", state.token));
+  } catch(e){
+    if(errCode(e) === "EXPIRED"){ state.token = null; toast(U().expired); showLogin(); }
+    else { if(!state.offline) useCache(); noteErr(e); if(force) throw e; }
+  } finally { refreshing = false; }
 }
-setInterval(refresh, 45000);
+setInterval(() => { if(!state.token || Date.now() - lastRefresh >= 45000) refresh(); }, 15000);
 document.addEventListener("visibilitychange", () => { if(!document.hidden) refresh(); });
 
 /* ---------- Connexion (à chaque ouverture) ---------- */
@@ -1301,7 +1322,7 @@ function showLogin(msg){
       btn.disabled = false; btn.textContent = u.loginBtn;
       const code = errCode(ex);
       if(code === "NETWORK" && useCache()){ state.prenom = n; bg.hidden = true; bg.innerHTML = ""; loadBasemap(); toast(u.netErr); return; }
-      err.hidden = false; err.textContent = code === "BAD_LOGIN" ? u.badLogin : code === "LOCKED" ? u.locked : u.netErr;
+      err.hidden = false; err.textContent = code === "BAD_LOGIN" ? u.badLogin : code === "LOCKED" ? u.locked : code === "SERVER" ? "⚠ " + String(ex.message || ex).replace(/^Error:\s*/, "").slice(0, 200) : u.netErr;
       pin.value = ""; pin.focus();
     }
   };
@@ -1357,8 +1378,8 @@ async function boot(){
     loadBasemap();
     if(state.view === "planning") loadPlanning();
   } catch(e){
-    if(errCode(e) === "NETWORK" && useCache()){ state.prenom = store.get("prenom") || ""; toast(U().netErr); return; }
-    showLogin();
+    if(errCode(e) !== "EXPIRED" && useCache()){ state.prenom = store.get("prenom") || ""; noteErr(e); toast(U().netErr); return; }
+    showLogin(errCode(e) === "SERVER" ? String(e.message || e).slice(0, 200) : "");
   }
 }
 // Mise à jour de l'app : à chaque retour dans l'app et avec le bouton ⟳, on vérifie s'il existe une nouvelle version ;
@@ -1375,9 +1396,10 @@ async function actualiser(){
   const b = $("#refreshBtn"); if(b) b.classList.add("spin");
   try {
     if(swReg) await swReg.update().catch(() => {});
-    if(state.token){ applyData(await api("getData", state.token)); if(state.view === "planning") loadPlanning(); toast("✓"); }
-    else if(device.get()) await boot();
-  } catch(e){ toast(errCode(e) === "EXPIRED" ? U().expired : U().netErr); if(errCode(e) === "EXPIRED") showLogin(); }
+    if(!state.token && !device.get()){ showLogin(); return; }
+    refreshing = false; await refresh(true);
+    if(state.token){ if(state.view === "planning") loadPlanning(); toast("✓"); }
+  } catch(e){ toast(errCode(e) === "SERVER" ? "⚠ " + state.srvErr : U().netErr); }
   finally { if(b) b.classList.remove("spin"); }
 }
 $("#refreshBtn").onclick = actualiser;
