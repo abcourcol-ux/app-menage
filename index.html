@@ -315,6 +315,7 @@ body{font-size:14px;-webkit-text-size-adjust:100%}
 .namebox input{margin:0}
 #loginBg .flagbtn{box-shadow:none}
 .refbtn{width:44px;color:var(--ink)}
+.appver{color:var(--muted);font-size:12px;align-self:center}
 .mbar .flagbtn{width:44px}
 .refbtn.spin svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -811,7 +812,7 @@ function renderStats(){
   const s = $("#stats"), u = U();
   if(!state.loaded){ s.innerHTML = state.error ? `<span class="err">${esc(state.error)}</span>` : `<span>${u.loading}</span>`; return; }
   const arr = filtered(), cap = arr.reduce((a,i) => a + (Number(i.capacite)||0), 0);
-  s.innerHTML = `<span>${u.n(arr.length)}</span><span>${u.beds(cap)}</span><button type="button" class="dl" id="planBtn">📋 ${esc(u.tabPlan)}</button><button type="button" class="dl" id="suiviBtn">⚠ ${esc(u.tabSuivi)}${(state.incidences || []).filter(i => i.statut !== "resolu").length ? " (" + (state.incidences || []).filter(i => i.statut !== "resolu").length + ")" : ""}</button><button type="button" class="dl" id="nameBtn">${esc(u.me(state.prenom || "?"))}${state.roles.length ? " (" + state.roles.map(r => r === "bureau" ? u.roleBureau : u.roleMenage).join(" + ") + ")" : ""} · ${esc(u.logout)}</button>`
+  s.innerHTML = `<span>${u.n(arr.length)}</span><span>${u.beds(cap)}</span><button type="button" class="dl" id="planBtn">📋 ${esc(u.tabPlan)}</button><button type="button" class="dl" id="suiviBtn">⚠ ${esc(u.tabSuivi)}${(state.incidences || []).filter(i => i.statut !== "resolu").length ? " (" + (state.incidences || []).filter(i => i.statut !== "resolu").length + ")" : ""}</button><button type="button" class="dl" id="nameBtn">${esc(u.me(state.prenom || "?"))}${state.roles.length ? " (" + state.roles.map(r => r === "bureau" ? u.roleBureau : u.roleMenage).join(" + ") + ")" : ""} · ${esc(u.logout)}</button><span class="appver">v${APP_VERSION}</span>`
     + (state.offline ? `<div class="offline" style="flex-basis:100%">${esc(u.offline(fmtDate(state.offline, true)))}${state.srvErr ? `<br><small>⚠ ${esc(state.srvErr)}</small>` : ""}</div>` : "");
   s.style.flexWrap = "wrap";
   $("#planBtn").onclick = () => setTab("plan");
@@ -1208,6 +1209,7 @@ function openPlanInfo(x){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
+const APP_VERSION = 14; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 function renderPlanning(){
