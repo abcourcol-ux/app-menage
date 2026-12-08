@@ -315,6 +315,7 @@ body{font-size:14px;-webkit-text-size-adjust:100%}
 .namebox input{margin:0}
 #loginBg .flagbtn{box-shadow:none}
 .refbtn{width:44px;color:var(--ink)}
+.plupd{display:inline-block;font-size:16px;color:var(--muted);animation:spin 1s linear infinite;vertical-align:middle}
 .appver{color:var(--muted);font-size:12px;align-self:center}
 .mbar .flagbtn{width:44px}
 .refbtn.spin svg{animation:spin .8s linear infinite}
@@ -1151,17 +1152,36 @@ $("#tabList").onclick = () => setTab("list");
 const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 state.planDate = ymd(new Date());
 state.plan = null; state.planErr = false;
+// Planning : on affiche tout de suite la copie gardée sur le téléphone, puis on la remplace par celle du serveur.
+// Les jours d'avant et d'après sont préchargés pour que ‹ et › soient instantanés.
+const planCache = d => { try { return JSON.parse(store.get("plan-" + d) || "null"); } catch(x){ return null; } };
+const shiftYmd = (d, n) => { const [y,m,dd] = d.split("-").map(Number); return ymd(new Date(y, m-1, dd + n)); };
+const planFetching = {};
+try { const lim = shiftYmd(ymd(new Date()), -10); Object.keys(localStorage).forEach(k => { const m = k.match(/^plan-(?:t-)?(\d{4}-\d{2}-\d{2})$/); if(m && m[1] < lim) localStorage.removeItem(k); }); } catch(x){}
+function fetchPlan(d){
+  if(!planFetching[d]) planFetching[d] = api("getPlanning", state.token, d)
+    .then(r => { store.set("plan-" + d, JSON.stringify(r)); store.set("plan-t-" + d, String(Date.now())); return r; })
+    .finally(() => { delete planFetching[d]; });
+  return planFetching[d];
+}
+function prefetchPlans(d){
+  if(!state.token) return;
+  [1, -1].forEach(n => { const k = shiftYmd(d, n), t = +(store.get("plan-t-" + k) || 0); if(Date.now() - t > 120000) fetchPlan(k).catch(() => {}); });
+}
 async function loadPlanning(){
   const want = state.planDate;
-  if(!state.token){ try { state.plan = JSON.parse(store.get("plan-" + want) || "null"); } catch(x){ state.plan = null; } state.planErr = !state.plan; render(); return; }
-  state.plan = null; state.planErr = false; if(state.view === "planning") renderPlanning();
-  try { const r = await api("getPlanning", state.token, want); if(want === state.planDate){ state.plan = r; store.set("plan-" + want, JSON.stringify(r)); } }
-  catch(e){
-    if(errCode(e) === "EXPIRED"){ toast(U().expired); showLogin(); return; }
-    try { state.plan = JSON.parse(store.get("plan-" + want) || "null"); } catch(x){}
-    if(!state.plan) state.planErr = true;
-  }
+  state.plan = planCache(want); state.planErr = false; state.planStale = !!state.plan;
   if(state.view === "planning") renderPlanning();
+  if(!state.token){ state.planErr = !state.plan; state.planStale = false; render(); return; }
+  try {
+    const r = await fetchPlan(want);
+    if(want === state.planDate){ state.plan = r; state.planStale = false; }
+    prefetchPlans(want);
+  } catch(e){
+    if(errCode(e) === "EXPIRED"){ toast(U().expired); showLogin(); return; }
+    if(want === state.planDate){ state.planStale = false; if(!state.plan) state.planErr = true; }
+  }
+  if(state.view === "planning" && want === state.planDate) renderPlanning();
 }
 // Fenêtre 🏠 : référence de la réservation + heures de check-in / check-out (modifiables par le bureau)
 function openPlanInfo(x){
@@ -1209,7 +1229,7 @@ function openPlanInfo(x){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 16; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 17; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 function renderPlanning(){
@@ -1237,7 +1257,7 @@ function renderPlanning(){
     body = `<div class="plwrap"><table class="pltable"><thead><tr><th>${esc(u.plOut)} <span>${pl.salidas.length}</span></th><th>H</th><th>${esc(u.plIn)} <span>${pl.entradas.length}</span></th><th>PAX</th><th>R</th></tr></thead><tbody>${rows}</tbody></table></div><p class="meta pllegend">${esc(u.plLegend)}</p>`;
   }
   p.innerHTML = `<button class="back" id="plBack">${esc(u.back)}</button><div class="plbar"><button type="button" class="btn small" id="plPrev" aria-label="-1">‹</button><input type="date" id="plDate" value="${state.planDate}"><button type="button" class="btn small" id="plNext" aria-label="+1">›</button><button type="button" class="btn small" id="plToday">${esc(u.plToday)}</button></div>
-    <h2 class="pltitle">${esc(title)}</h2>${body}`;
+    <h2 class="pltitle">${esc(title)}${state.planStale ? ` <span class="plupd">⟳</span>` : ""}</h2>${body}`;
   $("#plBack").onclick = () => setTab("list");
   $("#plPrev").onclick = () => shiftPlan(-1);
   $("#plNext").onclick = () => shiftPlan(1);
@@ -1262,6 +1282,7 @@ function applyData(d, fit){
   store.set("cache-v2", JSON.stringify({ items: state.items, etat: state.etat, resas: state.resas, incidences: state.incidences, t: Date.now() }));
   if(state.sel && !state.items.some(i => i.id === state.sel)){ state.sel = null; state.view = "list"; }
   render();
+  if(state.token && state.view !== "planning"){ const t = ymd(new Date()); if(Date.now() - +(store.get("plan-t-" + t) || 0) > 300000) setTimeout(() => fetchPlan(t).catch(() => {}), 1500); }
   if(first || fit) fitToItems();
 }
 function fitToItems(){
