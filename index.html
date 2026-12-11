@@ -1200,26 +1200,24 @@ function openPlanInfo(x, kind){
           <label class="pichip"><input type="checkbox" id="piGarage" ${x.garage ? "checked" : ""} ${edit ? "" : "disabled"}><span>🚗 ${esc(u.piGarage)}</span></label>
         </div>
       </fieldset>
-      ${edit && kind === "in" && x.ref ? (statut({ id: x.ref }) === "occupe" ? `<p class="meta">🟠 ${esc(u.occ)}</p>` : `<button type="button" class="btn occbtn" id="piEntre">🟠 ${esc(u.piEntre)}</button>`) : ""}
       ${edit ? `<button type="submit" class="btn primary" id="piSave" style="justify-content:center">${esc(u.piSave)}</button>` : `<p class="meta">${esc(u.piRO)}</p>`}
     </div></form>`;
   bg.hidden = false; navPush(1);
   const close = () => { bg.hidden = true; bg.innerHTML = ""; bg.onclick = null; };
   bg.onclick = e => { if(e.target === bg) close(); };
   $("#piX").onclick = close;
-  const be = $("#piEntre");
-  if(be) be.onclick = async () => {
-    be.disabled = true;
-    try { const d = await api("setOccupe", state.token, x.ref); applyData(d); close(); renderPlanning(); toast("✓ " + u.occ); }
-    catch(ex){ be.disabled = false; const c = errCode(ex); if(c === "EXPIRED"){ close(); toast(u.expired); showLogin(); } else toast(c === "FORBIDDEN" ? u.forbidden : u.stErr); }
-  };
   $("#piForm").onsubmit = async e => {
     e.preventDefault();
     if(!edit) return;
     const btn = $("#piSave"); btn.disabled = true; btn.textContent = "…";
+    const keysBefore = !!(x.cle1 || x.cle2 || x.garage), keysNow = $("#piCle1").checked || $("#piCle2").checked || $("#piGarage").checked;
     try {
       const r = await api("setHoraires", state.token, { num: x.num || "", ref: x.ref || x.nom, nom: x.nom, a: x.a, d: x.d, hin: $("#piIn").value, hout: $("#piOut").value, bebe: $("#piBebe").checked, chaise: $("#piChaise").checked, autre: $("#piAutre").value, cle1: $("#piCle1").checked, cle2: $("#piCle2").checked, garage: $("#piGarage").checked, date: state.planDate });
       close(); state.plan = r; store.set("plan-" + state.planDate, JSON.stringify(r)); renderPlanning(); toast("✓ " + u.piSaved);
+      // Des clés ou la télécommande viennent d'être remises (séjour commencé) : le logement passe en « Occupé ».
+      if(keysNow && !keysBefore && x.ref && x.a <= ymd(new Date()) && statut({ id: x.ref }) !== "occupe"){
+        try { applyData(await api("setOccupe", state.token, x.ref)); toast("✓ " + u.piSaved + " · 🟠 " + u.occ); } catch(ex){ toast(u.stErr); }
+      }
     } catch(ex){
       btn.disabled = false; btn.textContent = u.piSave;
       const c = errCode(ex); if(c === "EXPIRED"){ close(); toast(u.expired); showLogin(); } else toast(c === "FORBIDDEN" ? u.forbidden : u.piErr);
@@ -1227,7 +1225,7 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 19; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 20; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 function renderPlanning(){
