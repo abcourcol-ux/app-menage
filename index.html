@@ -485,7 +485,7 @@ const apiRaw = (fn, ...args) => (window.google && google.script && google.script
         let j; try { j = JSON.parse(t); } catch(x){ throw new Error("SERVER " + t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140)); }
         if(j && "err" in j) throw new Error(j.err); return j.ok;
       });
-// Appareil de confiance : { id, exp } gardé 7 jours sur le téléphone
+// Appareil de confiance : { id, exp } gardé jusqu'à 21 h le jour de la connexion
 const device = { get(){ try { const d = JSON.parse(store.get("device") || "null"); return d && d.id && d.exp > Date.now() ? d : null; } catch(e){ return null; } }, set(d){ if(d && d.id) store.set("device", JSON.stringify(d)); else store.del("device"); } };
 let resuming = null;
 function resumeDevice(){
@@ -1225,7 +1225,7 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 20; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 21; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 function renderPlanning(){
@@ -1325,7 +1325,6 @@ function showLogin(msg){
     <div class="row" style="justify-content:space-between;align-items:center"><h2 class="sheet-title" style="font-size:24px">${esc(u.loginTitle)}</h2><button type="button" class="flagbtn" id="loginFlag" aria-label="${esc(LANG_NAMES[lang])}">${FLAGS[lang]}</button></div>
     <input id="loginName" maxlength="40" autocomplete="given-name" autocapitalize="words" placeholder="${esc(u.askPh)}" aria-label="${esc(u.askPh)}" value="${esc(store.get("prenom") || "")}">
     <input id="loginPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="${esc(u.pinLabel)}" aria-label="${esc(u.pinLabel)}">
-    <label class="trust"><input type="checkbox" id="loginTrust" ${store.get("trustPref") === "1" ? "checked" : ""}><span>${esc(u.trust)}</span></label>
     <div class="err" id="loginErr" ${msg ? "" : "hidden"}>${esc(msg || "")}</div>
     <button class="btn primary" type="submit" id="loginGo">${esc(u.loginBtn)}</button>
   </div></form>`;
@@ -1341,10 +1340,9 @@ function showLogin(msg){
     if(c.length !== 4){ pin.focus(); return; }
     const btn = $("#loginGo"); btn.disabled = true; btn.textContent = "…";
     try {
-      const trust = $("#loginTrust").checked;
-      store.set("trustPref", trust ? "1" : "0");
-      const r = await api("login", n, c, trust);
-      device.set(trust ? r.device : null);
+      // Connexion gardée jusqu'à 21 h le jour même (le serveur fixe l'heure de fin)
+      const r = await api("login", n, c, true);
+      device.set(r.device || null);
       state.token = r.token; state.prenom = r.prenom; state.roles = r.roles || []; store.set("prenom", r.prenom);
       bg.hidden = true; bg.innerHTML = "";
       applyData(r.data, true);
