@@ -804,11 +804,12 @@ function renderStats(){
   const s = $("#stats"), u = U();
   if(!state.loaded){ s.innerHTML = state.error ? `<span class="err">${esc(state.error)}</span>` : `<span>${u.loading}</span>`; return; }
   const arr = filtered(), cap = arr.reduce((a,i) => a + (Number(i.capacite)||0), 0);
-  s.innerHTML = `<span>${u.n(arr.length)}</span><span>${u.beds(cap)}</span><button type="button" class="dl" id="planBtn">📋 ${esc(u.tabPlan)}</button><button type="button" class="dl" id="suiviBtn">⚠ ${esc(u.tabSuivi)}${(state.incidences || []).filter(i => i.statut !== "resolu").length ? " (" + (state.incidences || []).filter(i => i.statut !== "resolu").length + ")" : ""}</button><button type="button" class="dl" id="nameBtn">${esc(u.me(state.prenom || "?"))}${state.roles.length ? " (" + state.roles.map(r => r === "bureau" ? u.roleBureau : u.roleMenage).join(" + ") + ")" : ""} · ${esc(u.logout)}</button><span class="appver">v${APP_VERSION}</span>`
+  s.innerHTML = `<span>${u.n(arr.length)}</span><span>${u.beds(cap)}</span><button type="button" class="dl" id="planBtn">📋 ${esc(u.tabPlan)}</button><button type="button" class="dl" id="suiviBtn">⚠ ${esc(u.tabSuivi)}${(state.incidences || []).filter(i => i.statut !== "resolu").length ? " (" + (state.incidences || []).filter(i => i.statut !== "resolu").length + ")" : ""}</button>${canFact() ? `<button type="button" class="dl" id="factBtn">🧾 ${esc(FU().title)}</button>` : ""}<button type="button" class="dl" id="nameBtn">${esc(u.me(state.prenom || "?"))}${state.roles.length ? " (" + state.roles.map(r => r === "bureau" ? u.roleBureau : u.roleMenage).join(" + ") + ")" : ""} · ${esc(u.logout)}</button><span class="appver">v${APP_VERSION}</span>`
     + (state.offline ? `<div class="offline" style="flex-basis:100%">${esc(u.offline(fmtDate(state.offline, true)))}${state.srvErr ? `<br><small>⚠ ${esc(state.srvErr)}</small>` : ""}</div>` : "");
   s.style.flexWrap = "wrap";
   $("#planBtn").onclick = () => setTab("plan");
   $("#suiviBtn").onclick = () => setTab("suivi");
+  if($("#factBtn")) $("#factBtn").onclick = openFacturation;
   $("#nameBtn").onclick = () => { const d = device.get(); if(d) apiRaw("forget", d.id).catch(() => {}); device.set(null); state.token = null; store.del("token"); showLogin(); };
 }
 function renderList(){
@@ -995,6 +996,68 @@ function resizeImage(file){
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("img")); };
     img.src = url;
   });
+}
+/* ---------- Facturation (achats SP & SPE) : réservé aux personnes ménage + bureau ----------
+   Envoie directement au formulaire Google « Facturation » (les réponses arrivent au même endroit qu'avant). */
+const FACT_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSeG32uyaAIzfZaMJ27P6qwA-MhQHLLN-YCppyPUla3twDXDCQ";
+const FACT_E = { date: "876747562", appt: "235907151", concept: "167653717", prix: "820939482" };
+const FACT_UI = {
+  fr: { title:"Facturation", sub:"Achat SP & SPE", date:"Date", appt:"Appartement", apptPh:"Choisir…", concept:"Concept + unité", conceptPh:"Ex. : 2 ampoules E27", prix:"Prix (€)", prixPh:"Ex. : 12,50", send:"Envoyer", sent:"Facture envoyée", err:"Envoi impossible (pas de connexion ?). Rien n'a été perdu : réessayez.", need:"Remplissez tous les champs.", badPrix:"Prix invalide.", open:"Ouvrir le formulaire Google", other:"Autre (préciser)…", otherPh:"Nom de l'appartement", last:"Envoyées aujourd'hui" },
+  es: { title:"Facturación", sub:"Compra SP & SPE", date:"Fecha", appt:"Apartamento", apptPh:"Elegir…", concept:"Concepto + unidad", conceptPh:"Ej.: 2 bombillas E27", prix:"Precio (€)", prixPh:"Ej.: 12,50", send:"Enviar", sent:"Factura enviada", err:"No se ha podido enviar (¿sin conexión?). No se ha perdido nada: vuelve a intentarlo.", need:"Rellena todos los campos.", badPrix:"Precio no válido.", open:"Abrir el formulario de Google", other:"Otro (precisar)…", otherPh:"Nombre del apartamento", last:"Enviadas hoy" },
+  ca: { title:"Facturació", sub:"Compra SP & SPE", date:"Data", appt:"Apartament", apptPh:"Triar…", concept:"Concepte + unitat", conceptPh:"Ex.: 2 bombetes E27", prix:"Preu (€)", prixPh:"Ex.: 12,50", send:"Enviar", sent:"Factura enviada", err:"No s'ha pogut enviar (sense connexió?). No s'ha perdut res: torna-ho a provar.", need:"Omple tots els camps.", badPrix:"Preu no vàlid.", open:"Obrir el formulari de Google", other:"Altre (precisar)…", otherPh:"Nom de l'apartament", last:"Enviades avui" },
+  en: { title:"Invoicing", sub:"SP & SPE purchases", date:"Date", appt:"Apartment", apptPh:"Choose…", concept:"Item + unit", conceptPh:"e.g. 2 E27 bulbs", prix:"Price (€)", prixPh:"e.g. 12.50", send:"Send", sent:"Invoice sent", err:"Couldn't send (no connection?). Nothing was lost: try again.", need:"Fill in every field.", badPrix:"Invalid price.", open:"Open the Google form", other:"Other (specify)…", otherPh:"Apartment name", last:"Sent today" }
+};
+const FU = () => FACT_UI[lang] || FACT_UI.fr;
+const canFact = () => (state.roles || []).includes("menage") && (state.roles || []).includes("bureau");
+function openFacturation(){
+  if(!canFact()) return;
+  const u = U(), f = FU(), bg = $("#resaBg");
+  const order = (typeof PLAN_ORDER !== "undefined" ? PLAN_ORDER : []);
+  const names = (state.items || []).map(i => i.nom || i.id).filter(Boolean)
+    .sort((a, b) => { const x = order.indexOf(a), y = order.indexOf(b); return (x < 0 ? 999 : x) - (y < 0 ? 999 : y) || a.localeCompare(b); });
+  const todayKey = "fact-" + ymd(new Date());
+  let sent = []; try { sent = JSON.parse(store.get(todayKey) || "[]"); } catch(e){}
+  bg.innerHTML = `<form class="sheet" id="factForm" role="dialog" aria-modal="true"><div class="sheet-bar"><strong>🧾 ${esc(f.title)}</strong><button type="button" class="btn small" id="factX">${esc(u.close)}</button></div>
+    <div class="sheet-body">
+      <p class="meta" style="margin:0">${esc(f.sub)}</p>
+      <div class="field"><label for="fDate">${esc(f.date)}</label><input type="date" id="fDate" value="${ymd(new Date())}" required></div>
+      <div class="field"><label for="fAppt">${esc(f.appt)}</label><select id="fAppt" required><option value="">${esc(f.apptPh)}</option>${names.map(n => `<option>${esc(n)}</option>`).join("")}<option value="__autre">${esc(f.other)}</option></select>
+        <input id="fApptO" maxlength="60" placeholder="${esc(f.otherPh)}" hidden style="margin-top:6px"></div>
+      <div class="field"><label for="fConcept">${esc(f.concept)}</label><input id="fConcept" maxlength="200" placeholder="${esc(f.conceptPh)}" required></div>
+      <div class="field"><label for="fPrix">${esc(f.prix)}</label><input id="fPrix" inputmode="decimal" maxlength="12" placeholder="${esc(f.prixPh)}" required></div>
+      <div class="err" id="fErr" hidden></div>
+      <button type="submit" class="btn primary" id="fSend" style="justify-content:center">${esc(f.send)}</button>
+      <a class="meta" href="${FACT_FORM}/viewform" target="_blank" rel="noopener" style="text-align:center">${esc(f.open)} ↗</a>
+      <div id="fLast">${sent.length ? `<p class="meta" style="margin:8px 0 2px"><b>${esc(f.last)}</b></p>` + sent.map(x => `<p class="meta" style="margin:0">✓ ${esc(x)}</p>`).join("") : ""}</div>
+    </div></form>`;
+  const close = () => { bg.hidden = true; bg.innerHTML = ""; bg.onclick = null; };
+  bg.onclick = e => { if(e.target === bg) close(); };
+  $("#factX").onclick = close;
+  $("#fAppt").onchange = () => { const o = $("#fApptO"); o.hidden = $("#fAppt").value !== "__autre"; if(!o.hidden) o.focus(); };
+  $("#factForm").onsubmit = async e => {
+    e.preventDefault();
+    const err = $("#fErr"); err.hidden = true;
+    const date = $("#fDate").value, appt = $("#fAppt").value === "__autre" ? $("#fApptO").value.trim() : $("#fAppt").value;
+    const concept = $("#fConcept").value.trim(), prixTxt = $("#fPrix").value.trim().replace(/\s|€/g, "");
+    if(!date || !appt || !concept || !prixTxt){ err.hidden = false; err.textContent = f.need; return; }
+    if(!/^\d+([.,]\d{1,2})?$/.test(prixTxt)){ err.hidden = false; err.textContent = f.badPrix; $("#fPrix").focus(); return; }
+    const [y, m, d] = date.split("-");
+    const body = new URLSearchParams();
+    body.set("entry." + FACT_E.date + "_year", y); body.set("entry." + FACT_E.date + "_month", String(+m)); body.set("entry." + FACT_E.date + "_day", String(+d));
+    body.set("entry." + FACT_E.appt, appt); body.set("entry." + FACT_E.concept, concept); body.set("entry." + FACT_E.prix, prixTxt);
+    const btn = $("#fSend"); btn.disabled = true; btn.textContent = "…";
+    try {
+      await fetch(FACT_FORM + "/formResponse", { method: "POST", mode: "no-cors", body });
+      sent.push(`${d}/${m} · ${appt} · ${concept} · ${prixTxt} €`); store.set(todayKey, JSON.stringify(sent.slice(-20)));
+      toast("✓ " + f.sent);
+      // Prêt pour la ligne suivante : on garde la date et l'appartement.
+      $("#fConcept").value = ""; $("#fPrix").value = ""; $("#fConcept").focus();
+      $("#fLast").innerHTML = `<p class="meta" style="margin:8px 0 2px"><b>${esc(f.last)}</b></p>` + sent.map(x => `<p class="meta" style="margin:0">✓ ${esc(x)}</p>`).join("");
+    } catch(ex){ err.hidden = false; err.textContent = f.err; }
+    btn.disabled = false; btn.textContent = f.send;
+  };
+  bg.hidden = false; navPush(1);
+  setTimeout(() => $("#fAppt").focus(), 60);
 }
 function openReport(it){
   const u = U(), bg = $("#resaBg");
@@ -1227,7 +1290,7 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 22; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 23; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 function renderPlanning(){
