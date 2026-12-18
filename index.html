@@ -340,6 +340,12 @@ body{font-size:14px;-webkit-text-size-adjust:100%}
 #resaBg{z-index:1600}
 .plcell{display:inline-flex;align-items:center;gap:2px;flex-wrap:wrap;justify-content:center;column-gap:2px}
 .plcell .plname{white-space:nowrap}
+/* Planning du jour : vert = prêt / fait, orange = à faire */
+.pltable tbody tr:nth-child(n) td.pl-ok{background:var(--accent-soft)}
+.pltable tbody tr:nth-child(n) td.pl-todo{background:var(--occ-soft)}
+.pltable td.pl-ok .plname{color:var(--accent)}
+.pltable td.pl-todo .plname{color:var(--occ)}
+.pllegend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:4px}
 .plhouse{background:none;border:0;padding:4px 2px;font-size:16px;cursor:pointer;line-height:1;border-radius:6px}
 .plcell .plhin{flex-basis:100%;text-align:center}
 .pltable td{padding:0 4px}
@@ -1291,9 +1297,16 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 26; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 27; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
+const PLC_UI = {
+  fr: { ok:"prêt / ménage fait", todo:"ménage à faire / pas prêt" },
+  es: { ok:"listo / limpieza hecha", todo:"limpieza pendiente / no listo" },
+  ca: { ok:"llest / neteja feta", todo:"neteja pendent / no llest" },
+  en: { ok:"ready / cleaned", todo:"to clean / not ready" }
+};
+const PLC = () => PLC_UI[lang] || PLC_UI.fr;
 function renderPlanning(){
   const p = $("#panel"), u = U();
   const [y,m,d] = state.planDate.split("-").map(Number);
@@ -1313,12 +1326,27 @@ function renderPlanning(){
     const name = x => x.ref ? `<button type="button" class="plname" data-ref="${esc(x.ref)}">${esc(x.nom)}</button>` : esc(x.nom);
     // clés et télécommande remises au client, à récupérer à la sortie
     const keysIcons = x => (x.cle1 || x.cle2 || x.garage) ? `<div class="plkeys">${x.cle1 ? `<span>🔑1</span>` : ""}${x.cle2 ? `<span>🔑2</span>` : ""}${x.garage ? `<span>🚗</span>` : ""}</div>` : "";
+    // Couleurs seulement pour aujourd'hui (l'état des logements est celui de maintenant).
+    const isToday = state.planDate === ymd(new Date());
+    const etatDay = r => { const m = String((state.etat[r] && state.etat[r].date) || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : ""; };
+    const st = r => statut({ id: r });
+    const sortRefs = new Set(pl.salidas.map(x => x.ref).filter(Boolean));
+    // Sortie : orange = client parti, ménage pas fait (Sale) ; vert = nettoyé aujourd'hui ; rien = client encore là.
+    const clsOut = x => { if(!isToday || !x.ref) return ""; const s = st(x.ref); return s === "sale" ? "pl-todo" : s === "propre" && etatDay(x.ref) === state.planDate ? "pl-ok" : ""; };
+    // Entrée : vert = logement prêt (propre, nettoyé aujourd'hui s'il y avait une sortie) ou client déjà entré (clé remise) ; orange = pas prêt.
+    const clsIn = x => {
+      if(!isToday || !x.ref) return "";
+      if(x.cle1 || x.cle2 || x.garage) return "pl-ok";
+      const s = st(x.ref);
+      if(s === "propre") return !sortRefs.has(x.ref) || etatDay(x.ref) === state.planDate ? "pl-ok" : "pl-todo";
+      return s === "sale" || s === "occupe" ? "pl-todo" : "";
+    };
     let rows = "";
     for(let i = 0; i < n; i++){
       const o = pl.salidas[i], e = pl.entradas[i];
-      rows += `<tr><td>${o ? `<span class="plcell">${house("out", i)}${name(o)}</span>` : ""}</td><td class="c">${o ? esc(o.h || ":") + keysIcons(o) : ""}</td><td>${e ? `<span class="plcell">${house("in", i)}${name(e)}${e.hin ? `<span class="plhin">${esc(e.hin)}</span>` : ""}</span>` : ""}</td><td class="c">${e ? esc(e.pax) : ""}</td><td class="c">${e ? esc(e.r) : ""}</td></tr>`;
+      rows += `<tr><td class="${o ? clsOut(o) : ""}">${o ? `<span class="plcell">${house("out", i)}${name(o)}</span>` : ""}</td><td class="c">${o ? esc(o.h || ":") + keysIcons(o) : ""}</td><td class="${e ? clsIn(e) : ""}">${e ? `<span class="plcell">${house("in", i)}${name(e)}${e.hin ? `<span class="plhin">${esc(e.hin)}</span>` : ""}</span>` : ""}</td><td class="c">${e ? esc(e.pax) : ""}</td><td class="c">${e ? esc(e.r) : ""}</td></tr>`;
     }
-    body = `<div class="plwrap"><table class="pltable"><thead><tr><th>${esc(u.plOut)} <span>${pl.salidas.length}</span></th><th>H</th><th>${esc(u.plIn)} <span>${pl.entradas.length}</span></th><th>PAX</th><th>R</th></tr></thead><tbody>${rows}</tbody></table></div><p class="meta pllegend">${esc(u.plLegend)}<br>${esc(u.plKeysLeg)}</p>`;
+    body = `<div class="plwrap"><table class="pltable"><thead><tr><th>${esc(u.plOut)} <span>${pl.salidas.length}</span></th><th>H</th><th>${esc(u.plIn)} <span>${pl.entradas.length}</span></th><th>PAX</th><th>R</th></tr></thead><tbody>${rows}</tbody></table></div><p class="meta pllegend">${state.planDate === ymd(new Date()) ? `<span class="sw" style="background:var(--accent)"></span>${esc(PLC().ok)} · <span class="sw" style="background:var(--occ)"></span>${esc(PLC().todo)}<br>` : ""}${esc(u.plLegend)}<br>${esc(u.plKeysLeg)}</p>`;
   }
   p.innerHTML = `<button class="back" id="plBack">${esc(u.back)}</button><div class="plbar"><button type="button" class="btn small" id="plPrev" aria-label="-1">‹</button><input type="date" id="plDate" value="${state.planDate}"><button type="button" class="btn small" id="plNext" aria-label="+1">›</button><button type="button" class="btn small" id="plToday">${esc(u.plToday)}</button></div>
     <h2 class="pltitle">${esc(title)}${state.planStale ? ` <span class="plupd">⟳</span>` : ""}</h2>${body}`;
