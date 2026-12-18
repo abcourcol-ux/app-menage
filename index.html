@@ -1278,9 +1278,10 @@ function openPlanInfo(x, kind){
       const r = await api("setHoraires", state.token, { num: x.num || "", ref: x.ref || x.nom, nom: x.nom, a: x.a, d: x.d, hin: $("#piIn").value, hout: $("#piOut").value, bebe: $("#piBebe").checked, chaise: $("#piChaise").checked, autre: $("#piAutre").value, cle1: $("#piCle1").checked, cle2: $("#piCle2").checked, garage: $("#piGarage").checked, date: state.planDate });
       close(); state.plan = r; store.set("plan-" + state.planDate, JSON.stringify(r)); renderPlanning(); toast("✓ " + u.piSaved);
       // Des clés ou la télécommande viennent d'être remises (séjour commencé) : le logement passe en « Occupé ».
-      // Aussi en ré-enregistrant (clé déjà cochée) tant que le séjour est en cours, sauf si le logement est déjà Sale après le départ.
+      // Aussi en ré-enregistrant (clé déjà cochée) pendant le séjour — mais jamais le jour du départ de ce client
+      // (sinon saisir l'heure de sortie le matin remettait « Occupé » et bloquait le passage automatique en Sale).
       const today = ymd(new Date()), st = x.ref ? statut({ id: x.ref }) : "";
-      if(keysNow && x.ref && x.a <= today && x.d >= today && st !== "occupe" && (!keysBefore || st !== "sale")){
+      if(keysNow && x.ref && x.a <= today && (x.d > today || x.a === today) && st !== "occupe" && (!keysBefore || st !== "sale")){
         try { applyData(await api("setOccupe", state.token, x.ref)); toast("✓ " + u.piSaved + " · 🟠 " + u.occ); } catch(ex){ toast(u.stErr); }
       }
     } catch(ex){
@@ -1290,7 +1291,7 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 25; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 26; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 function renderPlanning(){
