@@ -83,6 +83,19 @@ h1{font-family:var(--f-display);font-size:22px;line-height:1.1;margin:0;letter-s
 .cap-n{font-family:var(--f-display);font-size:20px;font-weight:700;line-height:1}
 .cap-l{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .item .tags{grid-column:1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.today{margin:10px 12px 6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.today summary{cursor:pointer;padding:10px 14px;font-weight:700;font-family:var(--f-display);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.today summary span{font-family:var(--f-body);font-weight:500;font-size:12.5px;color:var(--muted)}
+.today .meta{padding:0 14px 10px;margin:0}
+.tdsec{padding:4px 14px 10px;border-top:1px solid var(--line)}
+.tdsec h3{font-size:13.5px;margin:8px 0 4px}.tdsec h3 small{color:var(--muted);font-weight:500}
+.tdsec h4{font-size:12.5px;margin:8px 0 2px;color:var(--muted)}
+.tdsec ul{list-style:none;margin:0;padding:0}
+.tdl{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;border:0;border-radius:6px;padding:5px 8px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.tdl:disabled{cursor:default}.tdl .tdn{font-weight:600;overflow-wrap:anywhere}.tdl .tdr{color:var(--muted);font-size:12.5px;text-align:right}
+.tdsec li.ok .tdl{background:var(--accent-soft)}.tdsec li.ok .tdr{color:var(--accent)}
+.tdsec li.todo .tdl{background:var(--occ-soft)}.tdsec li.todo .tdr{color:var(--occ);font-weight:600}
+.tdsec li+li{margin-top:3px}
 .tag{font-family:var(--f-mono);font-size:11.5px;background:var(--code-bg);border-radius:5px;padding:1px 6px;color:var(--muted)}
 .tag.warn{background:var(--danger-soft);color:var(--danger);font-family:var(--f-body)}
 
@@ -821,6 +834,67 @@ function renderStats(){
   if($("#factBtn")) $("#factBtn").onclick = openFacturation;
   $("#nameBtn").onclick = () => { const d = device.get(); if(d) apiRaw("forget", d.id).catch(() => {}); device.set(null); state.token = null; store.del("token"); showLogin(); };
 }
+/* ---------- Carte « Aujourd'hui » (en haut de la liste) ----------
+   Bureau : départs (partis / à venir) et arrivées (prêtes / pas prêtes) du jour.
+   Ménage : logements à faire en priorité — 1) arrivée aujourd'hui et pas prêt, 2) sales (par prochaine arrivée), 3) départs à venir. */
+const TD_UI = {
+  fr: { title:"Aujourd'hui", deps:"Départs", arrs:"Arrivées", nGone:n=>`${n} parti${n>1?"s":""}`, nReady:n=>`${n} prêt${n>1?"s":""}`, gone:"✓ parti", entered:"✓ entré", ready:"prêt", notReady:"pas prêt", noH:"heure ?", prio:"Ménage en priorité", p1:"Arrivée aujourd'hui", p2:"Sales", p3:"Départs à venir", arr:h=>`arrivée ${h}`, dep:h=>`départ ${h}`, still:"client encore là", left:"client parti", next:d=>`arrivée ${d}`, noNext:"pas d'arrivée prévue", none:"Rien à faire en priorité 👍", load:"Chargement…", noMove:"Aucun départ ni arrivée aujourd'hui.", sumB:(o,i)=>`${o} départ${o>1?"s":""} · ${i} arrivée${i>1?"s":""}`, sumM:(u,d)=>`${u} urgent${u>1?"s":""} · ${d} sale${d>1?"s":""}` },
+  es: { title:"Hoy", deps:"Salidas", arrs:"Entradas", nGone:n=>`${n} salido${n>1?"s":""}`, nReady:n=>`${n} listo${n>1?"s":""}`, gone:"✓ salido", entered:"✓ entrado", ready:"listo", notReady:"no listo", noH:"¿hora?", prio:"Limpieza prioritaria", p1:"Entrada hoy", p2:"Sucios", p3:"Salidas pendientes", arr:h=>`entrada ${h}`, dep:h=>`salida ${h}`, still:"cliente aún dentro", left:"cliente salido", next:d=>`entrada ${d}`, noNext:"sin entrada prevista", none:"Nada prioritario 👍", load:"Cargando…", noMove:"Ninguna salida ni entrada hoy.", sumB:(o,i)=>`${o} salida${o>1?"s":""} · ${i} entrada${i>1?"s":""}`, sumM:(u,d)=>`${u} urgente${u>1?"s":""} · ${d} sucio${d>1?"s":""}` },
+  ca: { title:"Avui", deps:"Sortides", arrs:"Entrades", nGone:n=>`${n} sortit${n>1?"s":""}`, nReady:n=>`${n} llest${n>1?"s":""}`, gone:"✓ sortit", entered:"✓ entrat", ready:"llest", notReady:"no llest", noH:"hora?", prio:"Neteja prioritària", p1:"Entrada avui", p2:"Bruts", p3:"Sortides pendents", arr:h=>`entrada ${h}`, dep:h=>`sortida ${h}`, still:"client encara dins", left:"client sortit", next:d=>`entrada ${d}`, noNext:"cap entrada prevista", none:"Res prioritari 👍", load:"Carregant…", noMove:"Cap sortida ni entrada avui.", sumB:(o,i)=>`${o} sortid${o>1?"es":"a"} · ${i} entrad${i>1?"es":"a"}`, sumM:(u,d)=>`${u} urgent${u>1?"s":""} · ${d} brut${d>1?"s":""}` },
+  en: { title:"Today", deps:"Check-outs", arrs:"Check-ins", nGone:n=>`${n} gone`, nReady:n=>`${n} ready`, gone:"✓ gone", entered:"✓ in", ready:"ready", notReady:"not ready", noH:"time?", prio:"Cleaning priorities", p1:"Check-in today", p2:"Dirty", p3:"Upcoming check-outs", arr:h=>`check-in ${h}`, dep:h=>`check-out ${h}`, still:"guest still in", left:"guest gone", next:d=>`check-in ${d}`, noNext:"no check-in planned", none:"Nothing urgent 👍", load:"Loading…", noMove:"No check-outs or check-ins today.", sumB:(o,i)=>`${o} out · ${i} in`, sumM:(u,d)=>`${u} urgent · ${d} dirty` }
+};
+const TD = () => TD_UI[lang] || TD_UI.fr;
+let todayFetchT = 0;
+function refreshToday(){ // planning du jour pour la carte, au plus toutes les 2 minutes
+  const d = ymd(new Date());
+  if(!state.token || Date.now() - todayFetchT < 120000) return;
+  todayFetchT = Date.now();
+  fetchPlan(d).then(() => { if(state.view === "list") renderList(); }).catch(() => { todayFetchT = 0; });
+}
+function todayCard(){
+  if(!state.loaded || !(can("bureau") || can("menage"))) return "";
+  const t = TD(), today = ymd(new Date()), pl = planCache(today);
+  const open = store.get("today-open") !== "0";
+  const hm = h => /^\d{1,2}:\d{2}$/.test(String(h || "")) ? String(h).padStart(5, "0") : "";
+  const line = (x, ref, right, cls) => `<li class="${cls || ""}"><button type="button" class="tdl" data-tdref="${esc(ref || "")}"${ref ? "" : " disabled"}><span class="tdn">${esc(x)}</span><span class="tdr">${right}</span></button></li>`;
+  if(!pl) { refreshToday(); return `<details class="today"${open ? " open" : ""}><summary>📅 ${esc(t.title)}</summary><p class="meta">${esc(t.load)}</p></details>`; }
+  const out = (pl.salidas || []).slice().sort((a, b) => (hm(a.h) || "99").localeCompare(hm(b.h) || "99"));
+  const inn = (pl.entradas || []).slice().sort((a, b) => (hm(a.hin) || "99").localeCompare(hm(b.hin) || "99"));
+  const sortRefs = new Set(out.map(x => x.ref).filter(Boolean));
+  const outDone = x => !!x.ref && (checkedOut({ id: x.ref }) || plOutCls(x) !== "");
+  const inState = x => keysGiven(x) || (x.pax === "PROP" && statut({ id: x.ref }) === "occupe" && etatDay(x.ref) === today) ? "in" : plInCls(x, sortRefs) === "pl-ok" ? "ready" : "todo";
+  let html = "", sum = [];
+  if(can("bureau")){
+    const gone = out.filter(outDone).length, ready = inn.filter(x => inState(x) !== "todo").length;
+    sum.push(t.sumB(out.length, inn.length));
+    if(!out.length && !inn.length) html += `<p class="meta">${esc(t.noMove)}</p>`;
+    else html += `<div class="tdsec"><h3>↗ ${esc(t.deps)} <b>${out.length}</b>${out.length ? ` <small>· ${esc(t.nGone(gone))}</small>` : ""}</h3><ul>${out.map(x => outDone(x) ? line(x.nom, x.ref, esc(t.gone), "ok") : line(x.nom, x.ref, esc(hm(x.h) || t.noH), "")).join("")}</ul></div>`
+      + `<div class="tdsec"><h3>↘ ${esc(t.arrs)} <b>${inn.length}</b>${inn.length ? ` <small>· ${esc(t.nReady(ready))}</small>` : ""}</h3><ul>${inn.map(x => { const s = inState(x), h = hm(x.hin); return line(x.nom + (x.pax === "PROP" ? " · PROP" : ""), x.ref, esc(s === "in" ? t.entered : (s === "ready" ? t.ready : t.notReady) + (h ? " · " + h : "")), s === "todo" ? "todo" : "ok"); }).join("")}</ul></div>`;
+  }
+  if(can("menage")){
+    const outBy = {}; out.forEach(x => { if(x.ref) outBy[x.ref] = x; });
+    const p1 = inn.filter(x => x.ref && inState(x) === "todo"), p1refs = new Set(p1.map(x => x.ref));
+    const nextArr = i => resaList(i).map(r => r.arrivee).filter(a => a > today).sort()[0] || "";
+    const dd = a => { const [y, m, d] = a.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(LOCALES[lang], { weekday:"short", day:"numeric", month:"short" }); };
+    const p2 = state.items.filter(i => statut(i) === "sale" && !p1refs.has(i.id)).map(i => ({ i, n: nextArr(i) })).sort((a, b) => (a.n || "9").localeCompare(b.n || "9"));
+    const p3 = out.filter(x => x.ref && !outDone(x) && !p1refs.has(x.ref));
+    sum.push(t.sumM(p1.length, p2.length));
+    const sub = x => { const o = outBy[x.ref]; return [hm(x.hin) ? t.arr(hm(x.hin)) : "", o ? (outDone(o) ? t.left : t.still + (hm(o.h) ? " · " + t.dep(hm(o.h)) : "")) : ""].filter(Boolean).join(" · "); };
+    html += `<div class="tdsec prio"><h3>🧹 ${esc(t.prio)}</h3>`
+      + (!p1.length && !p2.length && !p3.length ? `<p class="meta">${esc(t.none)}</p>` : "")
+      + (p1.length ? `<h4>🔴 ${esc(t.p1)} <b>${p1.length}</b></h4><ul>${p1.map(x => line(x.nom, x.ref, esc(sub(x)), "todo")).join("")}</ul>` : "")
+      + (p2.length ? `<h4>🟠 ${esc(t.p2)} <b>${p2.length}</b></h4><ul>${p2.map(o => line(o.i.nom, o.i.id, esc(o.n ? t.next(dd(o.n)) : t.noNext), "")).join("")}</ul>` : "")
+      + (p3.length ? `<h4>⏳ ${esc(t.p3)} <b>${p3.length}</b></h4><ul>${p3.map(x => line(x.nom, x.ref, esc(hm(x.h) ? t.dep(hm(x.h)) : t.noH), "")).join("")}</ul>` : "")
+      + `</div>`;
+  }
+  refreshToday();
+  return `<details class="today"${open ? " open" : ""}><summary>📅 ${esc(t.title)} <span>${esc(sum.join(" · "))}</span></summary>${html}</details>`;
+}
+function bindToday(root){
+  const d = root.querySelector("details.today"); if(!d) return;
+  d.ontoggle = () => store.set("today-open", d.open ? "1" : "0");
+  d.querySelectorAll("[data-tdref]").forEach(b => b.onclick = () => { if(b.dataset.tdref) select(b.dataset.tdref, false); });
+}
 function renderList(){
   const el = $("#list"), u = U();
   if(state.view !== "list"){ el.hidden = true; return; }
@@ -829,13 +903,14 @@ function renderList(){
   const arr = filtered();
   if(!arr.length){ el.innerHTML = `<div class="empty"><p>${state.items.length ? u.noMatch : u.empty}</p></div>`; return; }
   const t = L1();
-  el.innerHTML = arr.map(i => `<button class="item${state.sel===i.id?" sel":""}" data-id="${esc(i.id)}">
+  el.innerHTML = todayCard() + arr.map(i => `<button class="item${state.sel===i.id?" sel":""}" data-id="${esc(i.id)}">
     <span class="nm">${esc(i.nom)}${resaList(i).length ? ` <span class="rcount">📅 ${resaList(i).length}</span>` : ""}</span>
     <span class="cap"><span class="cap-n">${esc(i.capacite ?? "–")}</span><span class="cap-l">${u.persMax}</span></span>
     <span class="ad">${esc([villageOf(i), i.adresse].filter(Boolean).join(" · "))}</span>
     <span class="tags">${checkedOut(i) ? `<span class="tag st-co">${esc(u.coDone)}</span>` : ""}${vue(i) ? `<span class="tag st-${vue(i)}">${esc(vue(i) === "sale" ? u.dirty : vue(i) === "occupe" ? u.occ : u.clean)}</span>` : ""}${locResume(i) ? `<span class="tag">${esc(locResume(i))}</span>` : ""}${i.code ? `<span class="tag">${u.code} ${esc(i.code)}</span>` : ""}${i.parking ? `<span class="tag">${u.parking} ${esc(i.parking)}</span>` : ""}${t.heatV[i.chauffage] ? `<span class="tag">${esc(t.heatV[i.chauffage])}</span>` : ""}${!placed(i) ? `<span class="tag warn">${u.notPlaced}</span>` : ""}</span>
   </button>`).join("");
   el.querySelectorAll(".item").forEach(b => b.onclick = () => select(b.dataset.id, false));
+  bindToday(el);
 }
 function factCell(label, val, copyable, big){
   const has = val !== undefined && val !== null && String(val).trim() !== "";
@@ -1295,7 +1370,7 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 29; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 30; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 const PLC_UI = {
@@ -1305,6 +1380,20 @@ const PLC_UI = {
   en: { ok:"ready / cleaned", todo:"to clean / not ready" }
 };
 const PLC = () => PLC_UI[lang] || PLC_UI.fr;
+// Couleurs du planning du jour (aussi utilisées par la carte « Aujourd'hui »).
+const etatDay = r => { const m = String((state.etat[r] && state.etat[r].date) || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : ""; };
+const keysGiven = x => !!(x.cle1 || x.cle2 || x.garage);
+// Sortie : orange = client parti, ménage pas fait (Sale) ; vert = nettoyé aujourd'hui ; rien = client encore là.
+const plOutCls = x => { if(!x.ref) return ""; const s = statut({ id: x.ref }); return s === "sale" ? "pl-todo" : s === "propre" && etatDay(x.ref) === ymd(new Date()) ? "pl-ok" : ""; };
+// Entrée : vert = logement prêt (propre, nettoyé aujourd'hui s'il y avait une sortie) ou client déjà entré (clé remise) ; orange = pas prêt.
+function plInCls(x, sortRefs){
+  if(!x.ref) return "";
+  const s = statut({ id: x.ref }), today = ymd(new Date());
+  if(keysGiven(x)) return "pl-ok";
+  if(x.pax === "PROP" && s === "occupe" && etatDay(x.ref) === today) return "pl-ok"; // propriétaire entré (Occupé auto à 16 h)
+  if(s === "propre") return !sortRefs.has(x.ref) || etatDay(x.ref) === today ? "pl-ok" : "pl-todo";
+  return s === "sale" || s === "occupe" ? "pl-todo" : "";
+}
 function renderPlanning(){
   const p = $("#panel"), u = U();
   const [y,m,d] = state.planDate.split("-").map(Number);
@@ -1326,20 +1415,9 @@ function renderPlanning(){
     const keysIcons = x => (x.cle1 || x.cle2 || x.garage) ? `<div class="plkeys">${x.cle1 ? `<span>🔑1</span>` : ""}${x.cle2 ? `<span>🔑2</span>` : ""}${x.garage ? `<span>🚗</span>` : ""}</div>` : "";
     // Couleurs seulement pour aujourd'hui (l'état des logements est celui de maintenant).
     const isToday = state.planDate === ymd(new Date());
-    const etatDay = r => { const m = String((state.etat[r] && state.etat[r].date) || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : ""; };
-    const st = r => statut({ id: r });
     const sortRefs = new Set(pl.salidas.map(x => x.ref).filter(Boolean));
-    // Sortie : orange = client parti, ménage pas fait (Sale) ; vert = nettoyé aujourd'hui ; rien = client encore là.
-    const clsOut = x => { if(!isToday || !x.ref) return ""; const s = st(x.ref); return s === "sale" ? "pl-todo" : s === "propre" && etatDay(x.ref) === state.planDate ? "pl-ok" : ""; };
-    // Entrée : vert = logement prêt (propre, nettoyé aujourd'hui s'il y avait une sortie) ou client déjà entré (clé remise) ; orange = pas prêt.
-    const clsIn = x => {
-      if(!isToday || !x.ref) return "";
-      if(x.cle1 || x.cle2 || x.garage) return "pl-ok";
-      if(x.pax === "PROP" && st(x.ref) === "occupe" && etatDay(x.ref) === state.planDate) return "pl-ok"; // propriétaire entré (Occupé auto à 16 h)
-      const s = st(x.ref);
-      if(s === "propre") return !sortRefs.has(x.ref) || etatDay(x.ref) === state.planDate ? "pl-ok" : "pl-todo";
-      return s === "sale" || s === "occupe" ? "pl-todo" : "";
-    };
+    const clsOut = x => isToday ? plOutCls(x) : "";
+    const clsIn = x => isToday ? plInCls(x, sortRefs) : "";
     let rows = "";
     for(let i = 0; i < n; i++){
       const o = pl.salidas[i], e = pl.entradas[i];
