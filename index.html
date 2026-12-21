@@ -83,6 +83,14 @@ h1{font-family:var(--f-display);font-size:22px;line-height:1.1;margin:0;letter-s
 .cap-n{font-family:var(--f-display);font-size:20px;font-weight:700;line-height:1}
 .cap-l{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .item .tags{grid-column:1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.ptrows{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ptrows li{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;background:var(--code-bg);border-radius:8px;font-size:14px}
+.ptsum{margin:8px 0 0;font-size:14px}.ptsum small{color:var(--muted)}
+.ptbtns{display:grid;gap:10px}.ptbtns .btn{justify-content:center;height:52px;font-size:16px}
+.ptadmin{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px}
+.ptp{border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-top:6px}
+.ptp summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer}.ptp summary span{color:var(--muted)}
+.ptp .ptrows{margin-top:6px}.ptwarn{color:var(--danger);font-style:normal;font-size:12px}
 .tag{font-family:var(--f-mono);font-size:11.5px;background:var(--code-bg);border-radius:5px;padding:1px 6px;color:var(--muted)}
 .tag.warn{background:var(--danger-soft);color:var(--danger);font-family:var(--f-body)}
 
@@ -813,12 +821,13 @@ function renderStats(){
   const s = $("#stats"), u = U();
   if(!state.loaded){ s.innerHTML = state.error ? `<span class="err">${esc(state.error)}</span>` : `<span>${u.loading}</span>`; return; }
   const arr = filtered(), cap = arr.reduce((a,i) => a + (Number(i.capacite)||0), 0);
-  s.innerHTML = `<span>${u.n(arr.length)}</span><span>${u.beds(cap)}</span><button type="button" class="dl" id="planBtn">📋 ${esc(u.tabPlan)}</button><button type="button" class="dl" id="suiviBtn">⚠ ${esc(u.tabSuivi)}${(state.incidences || []).filter(i => i.statut !== "resolu").length ? " (" + (state.incidences || []).filter(i => i.statut !== "resolu").length + ")" : ""}</button>${canFact() ? `<button type="button" class="dl" id="factBtn">🧾 ${esc(FU().title)}</button>` : ""}<button type="button" class="dl" id="nameBtn">${esc(u.me(state.prenom || "?"))}${state.roles.length ? " (" + state.roles.map(r => r === "bureau" ? u.roleBureau : u.roleMenage).join(" + ") + ")" : ""} · ${esc(u.logout)}</button><span class="appver">v${APP_VERSION}</span>`
+  s.innerHTML = `<span>${u.n(arr.length)}</span><span>${u.beds(cap)}</span><button type="button" class="dl" id="planBtn">📋 ${esc(u.tabPlan)}</button><button type="button" class="dl" id="suiviBtn">⚠ ${esc(u.tabSuivi)}${(state.incidences || []).filter(i => i.statut !== "resolu").length ? " (" + (state.incidences || []).filter(i => i.statut !== "resolu").length + ")" : ""}</button>${state.token && !state.offline ? `<button type="button" class="dl" id="ptBtn">⏱ ${esc(PT().title)}</button>` : ""}${canFact() ? `<button type="button" class="dl" id="factBtn">🧾 ${esc(FU().title)}</button>` : ""}<button type="button" class="dl" id="nameBtn">${esc(u.me(state.prenom || "?"))}${state.roles.length ? " (" + state.roles.map(r => r === "bureau" ? u.roleBureau : u.roleMenage).join(" + ") + ")" : ""} · ${esc(u.logout)}</button><span class="appver">v${APP_VERSION}</span>`
     + (state.offline ? `<div class="offline" style="flex-basis:100%">${esc(u.offline(fmtDate(state.offline, true)))}${state.srvErr ? `<br><small>⚠ ${esc(state.srvErr)}</small>` : ""}</div>` : "");
   s.style.flexWrap = "wrap";
   $("#planBtn").onclick = () => setTab("plan");
   $("#suiviBtn").onclick = () => setTab("suivi");
   if($("#factBtn")) $("#factBtn").onclick = openFacturation;
+  if($("#ptBtn")) $("#ptBtn").onclick = openPointage;
   $("#nameBtn").onclick = () => { const d = device.get(); if(d) apiRaw("forget", d.id).catch(() => {}); device.set(null); state.token = null; store.del("token"); showLogin(); };
 }
 function renderList(){
@@ -1018,6 +1027,75 @@ const FACT_UI = {
 };
 const FU = () => FACT_UI[lang] || FACT_UI.fr;
 const canFact = () => (state.roles || []).includes("menage") && (state.roles || []).includes("bureau");
+/* ---------- Pointage : début / coupure / reprise / fin de journée, seulement à l'agence de Soldeu ----------
+   Le téléphone donne sa position au moment du pointage ; le serveur vérifie la distance à l'agence et n'enregistre
+   que l'heure, l'action et cette distance (pas la position). Ménage + Bureau : position de l'agence et heures de l'équipe. */
+const PT_UI = {
+  fr: { title:"Pointage", debut:"▶ Début de journée", pause:"⏸ Coupure", reprise:"▶ Reprise", fin:"⏹ Fin de journée", a:{debut:"Début",pause:"Coupure",reprise:"Reprise",fin:"Fin"}, today:"Aujourd'hui", none:"Aucun pointage aujourd'hui.", worked:"Temps travaillé", running:"en cours", locating:"Recherche de la position…", ok:"Pointage enregistré", far:d=>`Vous êtes à ${d} m de l'agence de Soldeu. Le pointage se fait seulement à l'agence.`, gpsDenied:"Autorisez la localisation pour l'app (réglages du téléphone), puis réessayez.", gpsFail:"Position introuvable. Approchez-vous d'une fenêtre ou sortez devant l'agence, puis réessayez.", noAg:"La position de l'agence n'est pas encore enregistrée. Demandez au responsable.", order:"Ce pointage ne suit pas le précédent. Rouvrez la fenêtre.", err:"Pointage impossible (pas de connexion ?). Réessayez.", privacy:"Seule la distance à l'agence est vérifiée ; votre position n'est pas enregistrée.", setAg:"📍 Enregistrer l'agence ici", setAgQ:"Vous êtes bien dans l'agence de Soldeu ? Sa position sera celle de ce téléphone.", agSet:"Position de l'agence enregistrée", team:"Heures de l'équipe", week:"Semaine du", total:"Total", noFin:"fin non pointée", nobody:"Aucun pointage cette semaine." },
+  es: { title:"Fichaje", debut:"▶ Inicio de jornada", pause:"⏸ Pausa", reprise:"▶ Reanudar", fin:"⏹ Fin de jornada", a:{debut:"Inicio",pause:"Pausa",reprise:"Reanudar",fin:"Fin"}, today:"Hoy", none:"Ningún fichaje hoy.", worked:"Tiempo trabajado", running:"en curso", locating:"Buscando la posición…", ok:"Fichaje registrado", far:d=>`Está a ${d} m de la agencia de Soldeu. Solo se puede fichar en la agencia.`, gpsDenied:"Permita la localización para la app (ajustes del teléfono) y vuelva a intentarlo.", gpsFail:"Posición no encontrada. Acérquese a una ventana o salga delante de la agencia y vuelva a intentarlo.", noAg:"La posición de la agencia aún no está registrada. Avise al responsable.", order:"Este fichaje no sigue al anterior. Vuelva a abrir la ventana.", err:"No se pudo fichar (¿sin conexión?). Inténtelo de nuevo.", privacy:"Solo se comprueba la distancia a la agencia; su posición no se guarda.", setAg:"📍 Registrar la agencia aquí", setAgQ:"¿Está en la agencia de Soldeu? Su posición será la de este teléfono.", agSet:"Posición de la agencia registrada", team:"Horas del equipo", week:"Semana del", total:"Total", noFin:"fin no fichado", nobody:"Ningún fichaje esta semana." },
+  ca: { title:"Fitxatge", debut:"▶ Inici de jornada", pause:"⏸ Pausa", reprise:"▶ Represa", fin:"⏹ Fi de jornada", a:{debut:"Inici",pause:"Pausa",reprise:"Represa",fin:"Fi"}, today:"Avui", none:"Cap fitxatge avui.", worked:"Temps treballat", running:"en curs", locating:"Cercant la posició…", ok:"Fitxatge registrat", far:d=>`Sou a ${d} m de l'agència de Soldeu. Només es pot fitxar a l'agència.`, gpsDenied:"Permeteu la localització per a l'app (ajustos del telèfon) i torneu-ho a provar.", gpsFail:"Posició no trobada. Apropeu-vos a una finestra o sortiu davant l'agència i torneu-ho a provar.", noAg:"La posició de l'agència encara no està registrada. Aviseu el responsable.", order:"Aquest fitxatge no segueix l'anterior. Torneu a obrir la finestra.", err:"No s'ha pogut fitxar (sense connexió?). Torneu-ho a provar.", privacy:"Només es comprova la distància a l'agència; la vostra posició no es desa.", setAg:"📍 Registrar l'agència aquí", setAgQ:"Sou a l'agència de Soldeu? La seva posició serà la d'aquest telèfon.", agSet:"Posició de l'agència registrada", team:"Hores de l'equip", week:"Setmana del", total:"Total", noFin:"fi no fitxada", nobody:"Cap fitxatge aquesta setmana." },
+  en: { title:"Time clock", debut:"▶ Start of day", pause:"⏸ Break", reprise:"▶ Resume", fin:"⏹ End of day", a:{debut:"Start",pause:"Break",reprise:"Resume",fin:"End"}, today:"Today", none:"No clock-ins today.", worked:"Time worked", running:"running", locating:"Getting your location…", ok:"Clock-in saved", far:d=>`You are ${d} m from the Soldeu office. You can only clock in at the office.`, gpsDenied:"Allow location for the app (phone settings), then try again.", gpsFail:"Location not found. Move near a window or step outside the office, then try again.", noAg:"The office location is not saved yet. Ask the manager.", order:"This doesn't follow your last clock-in. Reopen the window.", err:"Could not clock in (no connection?). Try again.", privacy:"Only the distance to the office is checked; your location is not stored.", setAg:"📍 Save the office location here", setAgQ:"Are you inside the Soldeu office? Its location will be this phone's.", agSet:"Office location saved", team:"Team hours", week:"Week of", total:"Total", noFin:"no end time", nobody:"No clock-ins this week." }
+};
+const PT = () => PT_UI[lang] || PT_UI.fr;
+const hmin = m => Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0");
+function gpsNow(){
+  return new Promise((res, rej) => {
+    if(!navigator.geolocation) return rej({ code: 2 });
+    navigator.geolocation.getCurrentPosition(p => res(p.coords), e => rej(e), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+}
+function openPointage(){
+  const u = U(), t = PT(), bg = $("#resaBg");
+  let cur = null, week = ymd(new Date());
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-bar"><strong>⏱ ${esc(t.title)}</strong><button type="button" class="btn small" id="ptX">${esc(u.close)}</button></div><div class="sheet-body" id="ptBody"><p class="meta">${esc(u.loading)}</p></div></div>`;
+  bg.hidden = false; navPush(1);
+  const close = () => { bg.hidden = true; bg.innerHTML = ""; bg.onclick = null; };
+  bg.onclick = e => { if(e.target === bg) close(); };
+  $("#ptX").onclick = close;
+  const fail = (ex, msgEl) => {
+    const m = String((ex && ex.message) || ex || ""), far = m.match(/FAR:(\d+)/);
+    if(errCode(ex) === "EXPIRED"){ close(); toast(u.expired); showLogin(); return; }
+    msgEl.hidden = false;
+    msgEl.textContent = far ? t.far(far[1]) : /NO_AGENCE/.test(m) ? t.noAg : /BAD_ORDER/.test(m) ? t.order : /FORBIDDEN/.test(m) ? u.forbidden : t.err;
+  };
+  const gpsErr = (e, msgEl) => { msgEl.hidden = false; msgEl.textContent = e && e.code === 1 ? t.gpsDenied : t.gpsFail; };
+  function draw(){
+    const b = $("#ptBody"); if(!b || !cur) return;
+    b.innerHTML = `<div><p class="meta" style="margin:0 0 6px"><b>${esc(t.today)}</b></p>${cur.rows.length ? `<ul class="ptrows">${cur.rows.map(x => `<li><span>${esc(t.a[x.action] || x.action)}</span><b>${esc(x.h)}</b></li>`).join("")}</ul>` : `<p class="meta" style="margin:0">${esc(t.none)}</p>`}
+        ${cur.rows.length ? `<p class="ptsum">${esc(t.worked)} : <b>${esc(hmin(cur.min))}</b>${cur.open ? ` <small>(${esc(t.running)})</small>` : ""}</p>` : ""}</div>
+      <div class="ptbtns">${(cur.next || []).map(a => `<button type="button" class="btn ${a === "fin" ? "" : "primary"} ptgo" data-pt="${a}">${esc(t[a])}</button>`).join("")}</div>
+      <div class="err" id="ptErr" hidden></div>
+      <p class="meta" style="margin:0;font-size:12px">🔒 ${esc(t.privacy)}</p>
+      ${cur.admin ? `<div class="ptadmin"><button type="button" class="btn small" id="ptAg">${esc(t.setAg)}</button><button type="button" class="btn small" id="ptTeam">👥 ${esc(t.team)}</button><div id="ptTeamBox"></div></div>` : ""}`;
+    b.querySelectorAll("[data-pt]").forEach(btn => btn.onclick = async () => {
+      const err = $("#ptErr"); err.hidden = true;
+      b.querySelectorAll(".ptgo").forEach(x => x.disabled = true); btn.textContent = t.locating;
+      let c;
+      try { c = await gpsNow(); } catch(e){ gpsErr(e, err); b.querySelectorAll(".ptgo").forEach(x => x.disabled = false); btn.textContent = t[btn.dataset.pt]; return; }
+      try { cur = await api("pointer", state.token, btn.dataset.pt, c.latitude, c.longitude, c.accuracy); toast("✓ " + t.ok + " · " + t.a[btn.dataset.pt]); draw(); }
+      catch(ex){ fail(ex, err); b.querySelectorAll(".ptgo").forEach(x => x.disabled = false); btn.textContent = t[btn.dataset.pt]; }
+    });
+    if($("#ptAg")) $("#ptAg").onclick = async () => {
+      if(!confirm(t.setAgQ)) return;
+      const err = $("#ptErr"); err.hidden = true;
+      try { const c = await gpsNow(); cur = await api("setAgence", state.token, c.latitude, c.longitude, c.accuracy); toast("✓ " + t.agSet); draw(); }
+      catch(e){ if(e && typeof e.code === "number") gpsErr(e, err); else fail(e, err); }
+    };
+    if($("#ptTeam")) $("#ptTeam").onclick = () => team();
+  }
+  async function team(){
+    const box = $("#ptTeamBox"); if(!box) return;
+    box.innerHTML = `<p class="meta">${esc(u.loading)}</p>`;
+    let r;
+    try { r = await api("getPointages", state.token, week); } catch(ex){ box.innerHTML = `<div class="err"></div>`; fail(ex, box.firstChild); return; }
+    const dd = (s, o) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(LOCALES[lang], o); };
+    box.innerHTML = `<div class="plbar" style="margin:6px 0"><button type="button" class="btn small" id="ptPrev">‹</button><b style="flex:1;text-align:center">${esc(t.week)} ${esc(dd(r.days[0], { day:"numeric", month:"short" }))}</b><button type="button" class="btn small" id="ptNext">›</button></div>`
+      + (!r.people.length ? `<p class="meta">${esc(t.nobody)}</p>` : r.people.map(p => `<details class="ptp"><summary><b>${esc(p.prenom)}</b><span>${esc(t.total)} ${esc(hmin(p.total))}</span></summary><ul class="ptrows">${r.days.filter(d => p.days[d]).map(d => { const x = p.days[d]; return `<li><span>${esc(dd(d, { weekday:"short", day:"numeric" }))} · ${x.rows.map(y => esc(y.h)).join(" – ")}${x.open && d !== ymd(new Date()) ? ` <em class="ptwarn">⚠ ${esc(t.noFin)}</em>` : ""}</span><b>${esc(hmin(x.min))}</b></li>`; }).join("")}</ul></details>`).join(""));
+    $("#ptPrev").onclick = () => { week = shiftYmd(r.days[0], -7); team(); };
+    $("#ptNext").onclick = () => { week = shiftYmd(r.days[0], 7); team(); };
+  }
+  api("monPointage", state.token).then(r => { cur = r; draw(); }).catch(ex => { const b = $("#ptBody"); if(b){ b.innerHTML = `<div class="err"></div>`; fail(ex, b.firstChild); } });
+}
 function openFacturation(){
   if(!canFact()) return;
   const u = U(), f = FU(), bg = $("#resaBg");
@@ -1295,7 +1373,7 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 29; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 30; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 const PLC_UI = {
