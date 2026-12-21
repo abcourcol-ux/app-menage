@@ -85,7 +85,6 @@ h1{font-family:var(--f-display);font-size:22px;line-height:1.1;margin:0;letter-s
 .item .tags{grid-column:1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .ptrows{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .ptrows li{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;background:var(--code-bg);border-radius:8px;font-size:14px}
-.ptsum{margin:8px 0 0;font-size:14px}.ptsum small{color:var(--muted)}
 .ptbtns{display:grid;gap:10px}.ptbtns .btn{justify-content:center;height:52px;font-size:16px}
 .ptadmin{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px}
 .ptp{border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-top:6px}
@@ -1061,8 +1060,7 @@ function openPointage(){
   const gpsErr = (e, msgEl) => { msgEl.hidden = false; msgEl.textContent = e && e.code === 1 ? t.gpsDenied : t.gpsFail; };
   function draw(){
     const b = $("#ptBody"); if(!b || !cur) return;
-    b.innerHTML = `<div><p class="meta" style="margin:0 0 6px"><b>${esc(t.today)}</b></p>${cur.rows.length ? `<ul class="ptrows">${cur.rows.map(x => `<li><span>${esc(t.a[x.action] || x.action)}</span><b>${esc(x.h)}</b></li>`).join("")}</ul>` : `<p class="meta" style="margin:0">${esc(t.none)}</p>`}
-        ${cur.rows.length ? `<p class="ptsum">${esc(t.worked)} : <b>${esc(hmin(cur.min))}</b>${cur.open ? ` <small>(${esc(t.running)})</small>` : ""}</p>` : ""}</div>
+    b.innerHTML = `<div><p class="meta" style="margin:0 0 6px"><b>${esc(t.today)}</b></p>${cur.rows.length ? `<ul class="ptrows">${cur.rows.map(x => `<li><span>${esc(t.a[x.action] || x.action)}</span><b>${esc(x.h)}</b></li>`).join("")}</ul>` : `<p class="meta" style="margin:0">${esc(t.none)}</p>`}</div>
       <div class="ptbtns">${(cur.next || []).map(a => `<button type="button" class="btn ${a === "fin" ? "" : "primary"} ptgo" data-pt="${a}">${esc(t[a])}</button>`).join("")}</div>
       <div class="err" id="ptErr" hidden></div>
       <p class="meta" style="margin:0;font-size:12px">🔒 ${esc(t.privacy)}</p>
@@ -1373,7 +1371,7 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 30; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 31; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 const PLC_UI = {
