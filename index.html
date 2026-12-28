@@ -1318,10 +1318,10 @@ async function loadPlanning(){
   if(state.view === "planning" && want === state.planDate) renderPlanning();
 }
 const PK_UI = {
-  fr: { title:"Parking", given:"Place de parking donnée", place:"N° de place (chiffres + lettre)", placePh:"Ex. : 12B", plaque:"Plaque du véhicule", plaquePh:"Ex. : 1234 ABC", badPlace:"Indiquez le numéro de place avec sa lettre (ex. : 12B).", badPlaque:"Indiquez la plaque du véhicule.", leg:"🅿 place de parking donnée (n° de place)" },
-  es: { title:"Parking", given:"Plaza de parking entregada", place:"N.º de plaza (número + letra)", placePh:"Ej.: 12B", plaque:"Matrícula del vehículo", plaquePh:"Ej.: 1234 ABC", badPlace:"Indique el número de plaza con su letra (ej.: 12B).", badPlaque:"Indique la matrícula del vehículo.", leg:"🅿 plaza de parking entregada (n.º de plaza)" },
-  ca: { title:"Pàrquing", given:"Plaça de pàrquing donada", place:"Núm. de plaça (número + lletra)", placePh:"Ex.: 12B", plaque:"Matrícula del vehicle", plaquePh:"Ex.: 1234 ABC", badPlace:"Indiqueu el número de plaça amb la lletra (ex.: 12B).", badPlaque:"Indiqueu la matrícula del vehicle.", leg:"🅿 plaça de pàrquing donada (núm. de plaça)" },
-  en: { title:"Parking", given:"Parking space given", place:"Space no. (number + letter)", placePh:"E.g. 12B", plaque:"Vehicle plate", plaquePh:"E.g. 1234 ABC", badPlace:"Enter the space number with its letter (e.g. 12B).", badPlaque:"Enter the vehicle plate.", leg:"🅿 parking space given (space no.)" }
+  fr: { title:"Parking", given:"Place de parking donnée", place:"N° de place (chiffres + lettre)", placePh:"Ex. : 12B", plaque:"Plaque du véhicule", plaquePh:"Ex. : 1234 ABC", badPlace:"Indiquez le numéro de place avec sa lettre (ex. : 12B).", badPlaque:"Indiquez la plaque du véhicule.", leg:"🅿 place de parking (sous l'heure de sortie) · 🚘 plaque du véhicule (arrivées, bureau)" },
+  es: { title:"Parking", given:"Plaza de parking entregada", place:"N.º de plaza (número + letra)", placePh:"Ej.: 12B", plaque:"Matrícula del vehículo", plaquePh:"Ej.: 1234 ABC", badPlace:"Indique el número de plaza con su letra (ej.: 12B).", badPlaque:"Indique la matrícula del vehículo.", leg:"🅿 plaza de parking (bajo la hora de salida) · 🚘 matrícula (entradas, oficina)" },
+  ca: { title:"Pàrquing", given:"Plaça de pàrquing donada", place:"Núm. de plaça (número + lletra)", placePh:"Ex.: 12B", plaque:"Matrícula del vehicle", plaquePh:"Ex.: 1234 ABC", badPlace:"Indiqueu el número de plaça amb la lletra (ex.: 12B).", badPlaque:"Indiqueu la matrícula del vehicle.", leg:"🅿 plaça de pàrquing (sota l'hora de sortida) · 🚘 matrícula (entrades, oficina)" },
+  en: { title:"Parking", given:"Parking space given", place:"Space no. (number + letter)", placePh:"E.g. 12B", plaque:"Vehicle plate", plaquePh:"E.g. 1234 ABC", badPlace:"Enter the space number with its letter (e.g. 12B).", badPlaque:"Enter the vehicle plate.", leg:"🅿 parking space (under check-out time) · 🚘 vehicle plate (check-ins, office)" }
 };
 const PK = () => PK_UI[lang] || PK_UI.fr;
 // Fenêtre 🏠 : référence de la réservation + heures de check-in / check-out (modifiables par le bureau)
@@ -1354,7 +1354,7 @@ function openPlanInfo(x, kind){
         <div class="pichips"><label class="pichip"><input type="checkbox" id="piPk" ${x.parking ? "checked" : ""} ${edit ? "" : "disabled"}><span>🅿 ${esc(PK().given)}</span></label></div>
         <div id="piPkBox" class="two" ${x.parking ? "" : "hidden"}>
           <div class="field"><label for="piPkPlace">${esc(PK().place)}</label><input id="piPkPlace" maxlength="10" autocomplete="off" autocapitalize="characters" enterkeyhint="next" value="${esc(x.pkPlace || "")}" placeholder="${esc(PK().placePh)}" ${edit ? "" : "disabled"}></div>
-          <div class="field"><label for="piPlaque">${esc(PK().plaque)}</label><input id="piPlaque" maxlength="15" autocomplete="off" autocapitalize="characters" enterkeyhint="done" value="${esc(x.plaque || "")}" placeholder="${esc(PK().plaquePh)}" ${edit ? "" : "disabled"}></div>
+          <div class="field" ${can("bureau") ? "" : "hidden"}><label for="piPlaque">${esc(PK().plaque)}</label><input id="piPlaque" maxlength="15" autocomplete="off" autocapitalize="characters" enterkeyhint="done" value="${esc(can("bureau") ? x.plaque || "" : "")}" placeholder="${esc(PK().plaquePh)}" ${edit ? "" : "disabled"}></div>
         </div>
         <div class="err" id="piPkErr" hidden></div>
       </fieldset>
@@ -1395,7 +1395,7 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 33; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 34; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 const PLC_UI = {
@@ -1443,7 +1443,7 @@ function renderPlanning(){
     let rows = "";
     for(let i = 0; i < n; i++){
       const o = pl.salidas[i], e = pl.entradas[i];
-      rows += `<tr><td class="${o ? clsOut(o) : ""}">${o ? `<span class="plcell">${house("out", i)}${name(o)}</span>` : ""}</td><td class="c">${o ? esc(o.h || ":") + keysIcons(o) : ""}</td><td class="${e ? clsIn(e) : ""}">${e ? `<span class="plcell">${house("in", i)}${name(e)}${e.hin ? `<span class="plhin">${esc(e.hin)}</span>` : ""}${e.parking ? `<span class="plhin">🅿 ${esc(e.pkPlace || "")}</span>` : ""}</span>` : ""}</td><td class="c">${e ? esc(e.pax) : ""}</td><td class="c">${e ? esc(e.r) : ""}</td></tr>`;
+      rows += `<tr><td class="${o ? clsOut(o) : ""}">${o ? `<span class="plcell">${house("out", i)}${name(o)}</span>` : ""}</td><td class="c">${o ? esc(o.h || ":") + keysIcons(o) : ""}</td><td class="${e ? clsIn(e) : ""}">${e ? `<span class="plcell">${house("in", i)}${name(e)}${e.hin ? `<span class="plhin">${esc(e.hin)}</span>` : ""}${e.parking && e.plaque && can("bureau") ? `<span class="plhin">🚘 ${esc(e.plaque)}</span>` : ""}</span>` : ""}</td><td class="c">${e ? esc(e.pax) : ""}</td><td class="c">${e ? esc(e.r) : ""}</td></tr>`;
     }
     body = `<div class="plwrap"><table class="pltable"><thead><tr><th>${esc(u.plOut)} <span>${pl.salidas.length}</span></th><th>H</th><th>${esc(u.plIn)} <span>${pl.entradas.length}</span></th><th>PAX</th><th>R</th></tr></thead><tbody>${rows}</tbody></table></div><p class="meta pllegend">${state.planDate === ymd(new Date()) ? `<span class="sw" style="background:var(--accent)"></span>${esc(PLC().ok)} · <span class="sw" style="background:var(--occ)"></span>${esc(PLC().todo)}<br>` : ""}${esc(u.plLegend)}<br>${esc(u.plKeysLeg)} · ${esc(PK().leg)}</p>`;
   }
