@@ -95,7 +95,7 @@ h1{font-family:var(--f-display);font-size:22px;line-height:1.1;margin:0;letter-s
 .cgd{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 2px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font:inherit;cursor:pointer;min-height:50px}
 .cgd b{font-size:14px}.cgd small{font-size:10.5px;color:var(--muted)}.cgd small.cgoff{color:var(--occ);font-weight:600}
 .cgd.past{background:var(--code-bg)}.cgd.today{border-color:var(--accent);border-width:2px}.cgd.sel{outline:2px solid var(--accent);background:var(--accent-soft)}
-.ptrows li.cg-off{background:var(--occ-soft)}.ptrows li.cg-worked{background:var(--accent-soft)}
+.ptrows li.cg-off{background:var(--occ-soft)}.ptrows li.cg-offworked{background:var(--accent-soft)}.ptrows li.cg-worked{background:var(--accent-soft)}
 .ptrows li .btn.small{flex:none}
 .tag{font-family:var(--f-mono);font-size:11.5px;background:var(--code-bg);border-radius:5px;padding:1px 6px;color:var(--muted)}
 .tag.warn{background:var(--danger-soft);color:var(--danger);font-family:var(--f-body)}
@@ -1105,10 +1105,10 @@ function openPointage(){
 /* ---------- Congés et calendrier de l'équipe ménage (droit Ménage) ----------
    Jours de congé des employés « Ménage seul » ; jour par jour : qui travaille (prévu) / a travaillé (a pointé). */
 const CG_UI = {
-  fr: { btn:"Congés", title:"Congés et calendrier", days:["L","M","M","J","V","S","D"], works:"travaille", worked:"✓ a travaillé", noPoint:"pas de pointage", off:"🌴 congé", setOff:"🌴 Congé", unsetOff:"Annuler le congé", hint:"Touchez un jour pour voir qui travaille et indiquer les congés.", nobody:"Aucun employé « Ménage seul » dans l'onglet Équipe.", legend:"👤 au travail · 🌴 en congé", err:"Impossible d'enregistrer (pas de connexion ?)." },
-  es: { btn:"Libranzas", title:"Libranzas y calendario", days:["L","M","X","J","V","S","D"], works:"trabaja", worked:"✓ ha trabajado", noPoint:"sin fichaje", off:"🌴 libra", setOff:"🌴 Libranza", unsetOff:"Anular libranza", hint:"Toque un día para ver quién trabaja e indicar las libranzas.", nobody:"Ningún empleado «Limpieza solo» en la pestaña Équipe.", legend:"👤 trabajando · 🌴 libra", err:"No se pudo guardar (¿sin conexión?)." },
-  ca: { btn:"Festes", title:"Festes i calendari", days:["Dl","Dt","Dc","Dj","Dv","Ds","Dg"], works:"treballa", worked:"✓ ha treballat", noPoint:"sense fitxatge", off:"🌴 festa", setOff:"🌴 Festa", unsetOff:"Anul·lar la festa", hint:"Toqueu un dia per veure qui treballa i indicar les festes.", nobody:"Cap empleat «Neteja sol» a la pestanya Équipe.", legend:"👤 treballant · 🌴 de festa", err:"No s'ha pogut desar (sense connexió?)." },
-  en: { btn:"Days off", title:"Days off and calendar", days:["M","T","W","T","F","S","S"], works:"working", worked:"✓ worked", noPoint:"no clock-in", off:"🌴 day off", setOff:"🌴 Day off", unsetOff:"Cancel day off", hint:"Tap a day to see who works and set days off.", nobody:"No “cleaning only” staff in the Équipe tab.", legend:"👤 working · 🌴 day off", err:"Could not save (no connection?)." }
+  fr: { btn:"Congés", title:"Congés et calendrier", days:["L","M","M","J","V","S","D"], works:"travaille", worked:"✓ a travaillé", noPoint:"pas de pointage", off:"🌴 congé", offWorked:"🌴 congé · ✓ a travaillé quand même", setOff:"🌴 Congé", unsetOff:"Annuler le congé", hint:"Touchez un jour pour voir qui travaille et indiquer les congés.", nobody:"Aucun employé « Ménage seul » dans l'onglet Équipe.", legend:"👤 au travail · 🌴 en congé", err:"Impossible d'enregistrer (pas de connexion ?)." },
+  es: { btn:"Libranzas", title:"Libranzas y calendario", days:["L","M","X","J","V","S","D"], works:"trabaja", worked:"✓ ha trabajado", noPoint:"sin fichaje", off:"🌴 libra", offWorked:"🌴 libra · ✓ ha trabajado igualmente", setOff:"🌴 Libranza", unsetOff:"Anular libranza", hint:"Toque un día para ver quién trabaja e indicar las libranzas.", nobody:"Ningún empleado «Limpieza solo» en la pestaña Équipe.", legend:"👤 trabajando · 🌴 libra", err:"No se pudo guardar (¿sin conexión?)." },
+  ca: { btn:"Festes", title:"Festes i calendari", days:["Dl","Dt","Dc","Dj","Dv","Ds","Dg"], works:"treballa", worked:"✓ ha treballat", noPoint:"sense fitxatge", off:"🌴 festa", offWorked:"🌴 festa · ✓ ha treballat igualment", setOff:"🌴 Festa", unsetOff:"Anul·lar la festa", hint:"Toqueu un dia per veure qui treballa i indicar les festes.", nobody:"Cap empleat «Neteja sol» a la pestanya Équipe.", legend:"👤 treballant · 🌴 de festa", err:"No s'ha pogut desar (sense connexió?)." },
+  en: { btn:"Days off", title:"Days off and calendar", days:["M","T","W","T","F","S","S"], works:"working", worked:"✓ worked", noPoint:"no clock-in", off:"🌴 day off", offWorked:"🌴 day off · ✓ worked anyway", setOff:"🌴 Day off", unsetOff:"Cancel day off", hint:"Tap a day to see who works and set days off.", nobody:"No “cleaning only” staff in the Équipe tab.", legend:"👤 working · 🌴 day off", err:"Could not save (no connection?)." }
 };
 const CG = () => CG_UI[lang] || CG_UI.fr;
 function openConges(){
@@ -1125,7 +1125,8 @@ function openConges(){
     const off = (data.conges[d] || []), w = (data.worked[d] || []);
     return data.staff.map(p => {
       const isOff = off.some(o => o.toLowerCase() === p.toLowerCase()), didWork = w.some(o => o.toLowerCase() === p.toLowerCase());
-      return { p, off: isOff, st: isOff ? "off" : d < data.today ? (didWork ? "worked" : "none") : d === data.today ? (didWork ? "worked" : "works") : "works" };
+      // en congé mais venu travailler quand même (a pointé) : compté au travail
+      return { p, off: isOff, st: isOff ? (didWork ? "offworked" : "off") : d < data.today ? (didWork ? "worked" : "none") : d === data.today ? (didWork ? "worked" : "works") : "works" };
     });
   };
   function draw(){
@@ -1134,12 +1135,12 @@ function openConges(){
     const [y, m] = ym.split("-").map(Number), first = new Date(y, m - 1, 1), nDays = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7;
     let cells = ""; for(let i = 0; i < lead; i++) cells += `<span></span>`;
     for(let d = 1; d <= nDays; d++){
-      const k = ym + "-" + String(d).padStart(2, "0"), info = dayInfo(k), nOff = info.filter(x => x.off).length, nW = info.filter(x => x.st === "worked" || x.st === "works").length;
+      const k = ym + "-" + String(d).padStart(2, "0"), info = dayInfo(k), nOff = info.filter(x => x.st === "off").length, nW = info.filter(x => x.st === "worked" || x.st === "works" || x.st === "offworked").length;
       cells += `<button type="button" class="cgd${k === sel ? " sel" : ""}${k === data.today ? " today" : ""}${k < data.today ? " past" : ""}" data-cgd="${k}"><b>${d}</b><small>👤${nW}</small>${nOff ? `<small class="cgoff">🌴${nOff}</small>` : ""}</button>`;
     }
     const title = first.toLocaleDateString(LOCALES[lang], { month: "long", year: "numeric" });
     const selTitle = (() => { const [a, bb, c] = sel.split("-").map(Number); return new Date(a, bb - 1, c).toLocaleDateString(LOCALES[lang], { weekday: "long", day: "numeric", month: "long" }); })();
-    const lab = { off: t.off, worked: t.worked, none: t.noPoint, works: t.works };
+    const lab = { off: t.off, worked: t.worked, none: t.noPoint, works: t.works, offworked: t.offWorked };
     b.innerHTML = `<div class="plbar"><button type="button" class="btn small" id="cgPrev">‹</button><b style="flex:1;text-align:center;text-transform:capitalize">${esc(title)}</b><button type="button" class="btn small" id="cgNext">›</button></div>
       <div class="cggrid">${t.days.map(x => `<span class="cgh">${esc(x)}</span>`).join("")}${cells}</div>
       <p class="meta" style="margin:0;font-size:12px">${esc(t.legend)} · ${esc(t.hint)}</p>
@@ -1461,7 +1462,7 @@ function openPlanInfo(x, kind){
   };
 }
 function shiftPlan(days){ const [y,m,d] = state.planDate.split("-").map(Number); state.planDate = ymd(new Date(y, m-1, d + days)); loadPlanning(); }
-const APP_VERSION = 35; // à augmenter à chaque publication (même numéro que dans sw.js)
+const APP_VERSION = 36; // à augmenter à chaque publication (même numéro que dans sw.js)
 const PLAN_ORDER = ["BON C32","BON C1","BON PB2","BON A41","BON A31","APO B1","APO 41","CLOS","PL C12","PL B43","PL B31","PL A24","PL 11.2.3","PL 12.2.4",
   "SOLNEU","TAR 4H","TAR 1B","TAR 2B","TAR 2D","SUP 3.2.5","SOL 15","ALZ 13","SOLA","ESQ 72","TAR 25","TER R1","ORQ 72","ORQ 35","GEN","SOLSKI"];
 const PLC_UI = {
